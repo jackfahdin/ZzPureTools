@@ -14,14 +14,14 @@
 
 ## QWindowKit
 
-- 版本：1.5.1.0。
+- 版本：1.6.0.0（上游 main 开发快照，尚未发布正式 tag）。
 - 上游：https://github.com/stdware/qwindowkit。
-- 上游提交：`2072958b04820e9e7629f6c40068dee0ce0e9915`（2026-11-09 同步的 main）。
-- 源码归档 SHA-256：`82cf5292b7f39729f2d40f63cee340dd77aea3c402d04df735c23b76f98c822c`。
+- 上游提交：`28d474f225fda46e5455e9bc1a4090db3cac0b8a`（2026-12-04 同步的 main）。
+- 源码归档 SHA-256：`86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd`。
 - 许可证：Apache-2.0。
 - SPDX 结论：`Apache-2.0`；实现脉络中单独保留的 FramelessHelper 通知为 `MIT`。历史来源审核记录安装到 `share/ZzPureToolsFrame/reviews/qwindowkit-provenance-review.json`，当前源码技术核对记录安装到 `share/ZzPureToolsFrame/reviews/qwindowkit-source-verification.json`。
 - 版权声明：Copyright (C) 2023-present Stdware Collections；Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)。Linux 原生上下文还包含 Copyright (C) 2025-2027 Wing-summer (wingsummer)。
-- 源码证据：`ZzThirdParty/qwindowkit/CMakeLists.txt`、`ZzThirdParty/qwindowkit/LICENSE`、`ZzThirdParty/qwindowkit/src/core/windowagentbase.cpp`、`ZzThirdParty/qwindowkit/src/core/contexts/linuxx11context.cpp`。
+- 源码证据：`ZzThirdParty/qwindowkit/CMakeLists.txt`、`ZzThirdParty/qwindowkit/LICENSE`、`ZzThirdParty/qwindowkit/src/core/windowagentbase.cpp`、`ZzThirdParty/qwindowkit/src/core/contexts/x11context.cpp`。
 - 发布包许可证位置：`share/ZzPureToolsFrame/licenses/qwindowkit/LICENSE`。
 - 分发说明：共享构建把 QWindowKit 链入 `ZzWindowKit`；静态构建以重命名的私有归档分发，不安装 QWindowKit 头或 CMake package。
 - 构建适配：上游已移除 qmsetup/stdcorelib。唯一保留的本地补丁是 `cmake/SyncHeaders.cmake` 的 Windows 长路径保护，来源及前后摘要见 `qwindowkit-vendor.json`。
@@ -32,7 +32,7 @@
 - 许可证：MIT。
 - SPDX 结论：`MIT`。
 - 版权声明：Copyright (C) 2021-2023 by wangwenx190 (Yuhang Zhao)。
-- 源码证据：`ZzThirdParty/qwindowkit/README.md` 说明实现脉络；`ZzThirdParty/qwindowkit/docs/framelesshelper-related.md` 保存 MIT 许可证正文和版权声明；QWindowKit 当前源码文件标注 Apache-2.0。
+- 源码证据：`ZzThirdParty/qwindowkit/README.md` 说明实现脉络；`ZzThirdParty/qwindowkit/docs/FramelessHelperRelated.md` 保存 MIT 许可证正文和版权声明；QWindowKit 当前源码文件标注 Apache-2.0。
 - 发布包通知位置：`share/ZzPureToolsFrame/THIRD_PARTY_NOTICES.md`。
 - 分发说明：仓库不包含独立的 FramelessHelper 二进制或归档。其实现脉络的上游来源和再许可关系已随 `qwindowkit.upstream-provenance` 完成审核。
 

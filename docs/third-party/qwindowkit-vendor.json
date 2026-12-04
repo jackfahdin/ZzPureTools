@@ -1,10 +1,10 @@
 {
   "name": "QWindowKit",
-  "declaredVersion": "1.5.1.0",
+  "declaredVersion": "1.6.0.0",
   "upstreamUrl": "https://github.com/stdware/qwindowkit",
-  "upstreamCommit": "2072958b04820e9e7629f6c40068dee0ce0e9915",
-  "importDate": "2026-11-09",
-  "archiveSha256": "82cf5292b7f39729f2d40f63cee340dd77aea3c402d04df735c23b76f98c822c",
+  "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+  "importDate": "2026-12-04",
+  "archiveSha256": "86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd",
   "licenses": [
     "Apache-2.0",
     "MIT"
@@ -24,19 +24,19 @@
   "validatedMatrix": [
     {
       "platform": "Ubuntu 26.04.1 LTS x86_64",
-      "qtVersion": "6.11.1",
+      "qtVersion": "6.12.0",
       "toolchains": [
         "GCC 15.2.0"
       ],
       "modes": [
         "shared",
-        "Debug"
+        "Release"
       ],
       "result": "automated-gates-passed",
-      "sourceCommit": "e6bff105790c921a2281c7335404eebb2d2c4423",
-      "evidence": "build/qwindowkit-sync-20261109/qt611-tests.log",
-      "notes": "278 of 279 passed initially; Q_ENUM scanner corrected and the remaining boundary test plus its contract passed in enum-contract-green.log",
-      "validatedAt": "2026-11-09T06:33:23Z"
+      "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+      "evidence": "build/qwindowkit-sync-20261204/qt612-tests.log",
+      "notes": "125 targeted tests passed, including WindowKit, multi-window, translation, workspace-window coordinator, architecture, binary dependencies, release and example integration. Windows/macOS native runtime and real Wayland sessions are not validated. X11 lifecycle also passed (8 QtTest cases); release evidence and installed license audits passed.",
+      "validatedAt": "2026-12-04T03:55:06Z"
     },
     {
       "platform": "Ubuntu 26.04.1 LTS x86_64",
@@ -49,28 +49,10 @@
         "Release"
       ],
       "result": "automated-gates-passed",
-      "sourceCommit": "e6bff105790c921a2281c7335404eebb2d2c4423",
-      "evidence": "build/qwindowkit-sync-20261109/qt683-tests.log",
-      "notes": "147 targeted tests passed; X11 lifecycle/demo, shared install.consumer and package-relocation also passed; see sdk-shared.log",
-      "validatedAt": "2026-11-09T06:33:23Z"
-    },
-    {
-      "platform": "Ubuntu 26.04.1 LTS x86_64",
-      "qtVersion": "6.11.1",
-      "toolchains": [
-        "Clang 20.1.8"
-      ],
-      "modes": [
-        "shared",
-        "Debug",
-        "ASan",
-        "UBSan"
-      ],
-      "result": "automated-gates-passed",
-      "sourceCommit": "e6bff105790c921a2281c7335404eebb2d2c4423",
-      "evidence": "build/qwindowkit-sync-20261109/asan-tests.log",
-      "notes": "21 window, navigation and multi-window tests passed",
-      "validatedAt": "2026-11-09T06:33:23Z"
+      "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+      "evidence": "build/qwindowkit-sync-20261204/qt683-final-tests.log",
+      "notes": "All 280 CTest tests passed, including screenshots, binary dependencies, architecture, install.consumer and package-relocation. Initial run passed 277/278: binary path audit rejected the Qt SDK installed under the source tree. Copying the unchanged SDK outside the source tree and rebuilding resolved that environment issue without changing the gate. Shared install layout remains 221 files; see shared-install-comparison.json.",
+      "validatedAt": "2026-12-04T04:05:47Z"
     },
     {
       "platform": "Ubuntu 26.04.1 LTS x86_64",
@@ -82,11 +64,11 @@
         "static",
         "Release"
       ],
-      "result": "automated-gates-passed",
-      "sourceCommit": "e6bff105790c921a2281c7335404eebb2d2c4423",
-      "evidence": "build/qwindowkit-sync-20261109/sdk-static.log",
-      "notes": "install.consumer and package-relocation passed, covering installed public headers, Development/full consumers, Starter and relocated SDK",
-      "validatedAt": "2026-11-09T06:41:18Z"
+      "result": "targeted-validation-passed",
+      "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+      "evidence": "build/qwindowkit-sync-20261204/static-consumer-build.log",
+      "notes": "Static build succeeded. Installed SDK relocated from static-prefix-a to static-prefix-b; original prefix absent. All InstallConsumer public-header targets compiled and both Core/GUI consumer executables exited 0. Install layout remains 210 files without upstream QWindowKit headers/targets. See static-install-comparison.json and static-consumer-{core,gui}.log; this does not claim the full static CTest suite.",
+      "validatedAt": "2026-12-04T03:59:44Z"
     }
   ],
   "releaseBlockers": []

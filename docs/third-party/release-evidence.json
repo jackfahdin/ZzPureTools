@@ -2,21 +2,21 @@
   "schemaVersion": 1,
   "review": {
     "reviewer": "Codex (technical dependency migration; historical human approvals retained)",
-    "reviewedAt": "2026-11-09T06:33:23Z"
+    "reviewedAt": "2026-12-04T03:51:14Z"
   },
   "releaseBlockers": [],
   "evidence": {
     "qwindowkit": {
-      "upstreamCommit": "2072958b04820e9e7629f6c40068dee0ce0e9915",
+      "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
       "sourceArchive": {
         "scope": "external",
-        "path": "qwindowkit/qwindowkit-2072958b04820e9e7629f6c40068dee0ce0e9915.tar.gz",
-        "sha256": "82cf5292b7f39729f2d40f63cee340dd77aea3c402d04df735c23b76f98c822c"
+        "path": "qwindowkit/qwindowkit-28d474f225fda46e5455e9bc1a4090db3cac0b8a.tar.gz",
+        "sha256": "86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd"
       },
       "provenanceReview": {
         "scope": "repository",
         "path": "docs/third-party/reviews/qwindowkit-source-verification.json",
-        "sha256": "558e8508a2f5da122c04327fc1a38903e7a1c5b84b1ae958e02fb863bc0ed2db"
+        "sha256": "f7af967f6dcb85fc82822506e12e23c96d233a8320b978c3a1e03da96a83cddc"
       },
       "historicalHumanReview": {
         "scope": "repository",
@@ -57,7 +57,7 @@
     },
     "windeployqtDerivedWork": {
       "status": "removed",
-      "removedByUpstreamCommit": "2072958b04820e9e7629f6c40068dee0ce0e9915",
+      "removedByUpstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
       "historicalHumanReview": {
         "scope": "repository",
         "path": "docs/third-party/reviews/windeployqt-redistribution-review.json",

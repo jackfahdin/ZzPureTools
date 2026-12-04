@@ -1,10 +1,10 @@
 # 发布合规状态
 
-项目许可证和历史依赖审核记录由 Jackfahdin 于 2026-08-05 签署，按原快照保留。2026-11-09 同步上游后的源码身份、兼容补丁和依赖移除由独立的 Codex 技术核对记录说明，不改写历史签名。`ZZ_RELEASE_BUILD=ON` 必须逐字节验证当前外部证据目录和仓库记录；缺失文件、摘要变化或重新加入 blocker 时继续失败关闭。平台真机证据由独立门禁管理。
+项目许可证和历史依赖审核记录由 Jackfahdin 于 2026-08-05 签署，按原快照保留。2026-12-04 同步上游后的源码身份、兼容补丁和依赖移除由独立的 Codex 技术核对记录说明，不改写历史签名。`ZZ_RELEASE_BUILD=ON` 必须逐字节验证当前外部证据目录和仓库记录；缺失文件、摘要变化或重新加入 blocker 时继续失败关闭。平台真机证据由独立门禁管理。
 
 ## qwindowkit.upstream-provenance
 
-- 证据：QWindowKit 上游 commit 为 `2072958b04820e9e7629f6c40068dee0ce0e9915`，固定归档与全部 157 个文件逐字节核对；vendor 仅保留已登记的 Windows 长路径补丁，当前无子模块。
+- 证据：QWindowKit 上游 commit 为 `28d474f225fda46e5455e9bc1a4090db3cac0b8a`，固定归档与全部 239 个文件逐字节核对；vendor 仅保留已登记的 Windows 长路径补丁，当前无子模块。
 - 当前技术记录：`docs/third-party/reviews/qwindowkit-source-verification.json`；历史具名记录仍为 `docs/third-party/reviews/qwindowkit-provenance-review.json`。
 - 当前状态：来源技术核对通过，历史具名审核保持原快照，不声明新的人工签署。
 

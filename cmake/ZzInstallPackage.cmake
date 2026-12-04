@@ -105,7 +105,7 @@ function(zz_install_package)
         endforeach()
 
         if(WIN32)
-            set(ZZ_QWK_PLATFORM_LIBRARIES "uxtheme")
+            set(ZZ_QWK_PLATFORM_LIBRARIES "uxtheme;advapi32")
         elseif(APPLE)
             set(ZZ_QWK_PLATFORM_LIBRARIES
                 "-framework Foundation;-framework Cocoa;-framework AppKit"

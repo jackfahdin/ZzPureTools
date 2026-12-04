@@ -130,7 +130,7 @@ set(required_notice_tokens
     "GCC Runtime Library Exception"
     "GPL-3.0-only WITH Qt-GPL-exception-1.0"
     Jackfahdin
-    "1.5.1.0"
+    "1.6.0.0"
     "https://github.com/stdware/qwindowkit"
     "d24088deaa441a79267df8ae3dbc567fbe2a5e03"
     "12.1.0"

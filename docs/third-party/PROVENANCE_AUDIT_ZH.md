@@ -1,6 +1,18 @@
 # QWindowKit 与 Qt 派生代码来源核对
 
-## 当前快照：2026-11-09
+## 当前快照：2026-12-04
+
+本次从 `2072958b04820e9e7629f6c40068dee0ce0e9915` 更新到上游 main 提交 `28d474f225fda46e5455e9bc1a4090db3cac0b8a`，声明版本为 1.6.0.0（未发布开发版本）。固定归档 SHA-256 为 `86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd`。归档与独立 Git checkout 的全部 239 个文件逐字节一致；vendor 文件集合相同，唯一差异仍是已登记的 `cmake/SyncHeaders.cmake` Windows 长路径补丁，补丁及其前后摘要未变。
+
+上游包含 Windows 原生消息重入和标题栏命中测试修复、macOS 窗口布局修复，以及 X11／Wayland 上下文调整。项目按先设置标题栏、后注册系统按钮和可点击控件的顺序接入，符合新版要求。框架自身的 Windows 最大化置顶保护保留；QWindowKit 仍为私有静态后端，不向 SDK 暴露上游头或 CMake package。
+
+来源和发布证据已固定到本次提交。qmsetup/stdcorelib 及其派生构建工具在当前快照中仍不存在；manifest 的 `removedByUpstreamCommit` 标识当前核对的无依赖快照，实际移除历史见 2026-11-09 记录。历史具名审核按原字节保留，不声明新的人工签署。
+
+本次验证范围见 `qwindowkit-vendor.json` 的 `validatedMatrix`，日志保存在 `build/qwindowkit-sync-20261204/`。下列历史矩阵不代表当前版本的验证结果。Windows、macOS 原生运行和真实 Wayland 会话仍需对应环境验收。
+
+Linux / GCC 15.2 / Qt 6.8.3 shared Release 的全部 280 项 CTest 通过；Qt 6.12.0 shared Release 的 125 项针对性检查与 X11 生命周期测试通过。Qt 6.8.3 static Release 完成构建、安装迁移、公共头文件编译及两个消费者程序验证，未声明完整静态测试矩阵。共享和静态安装文件集合分别保持 221 和 210 个；源码归档、发布证据和实际安装许可证审计通过。首次 Qt 6.8 测试中，源码树内的 Qt SDK 路径触发二进制路径门禁；将同一 SDK 复制到源码树外后重新构建，完整测试通过，门禁规则未放宽。
+
+## 历史快照：2026-11-09
 
 本次将 QWindowKit 从 `5626b3ae5f22508d77361495f589abedb39c2ee4` 同步到查询时的 main
 HEAD `2072958b04820e9e7629f6c40068dee0ce0e9915`，声明版本仍为 1.5.1.0。

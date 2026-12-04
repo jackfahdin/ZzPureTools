@@ -107,7 +107,7 @@ foreach(zz_source IN LISTS zz_first_party_sources)
         set(zz_include_path "${CMAKE_MATCH_1}")
 
         if(zz_include_path MATCHES
-           "(^|/)(qwindowkit_linux|qwindowkit_windows)\\.h$")
+           "(^|/)(qwindowkit_linux|qwindowkit_x11|qwindowkit_wayland|qwindowkit_windows)\\.h$")
             zz_append_windowkit_violation(
                 "ZZWINDOWKIT_PLATFORM_HEADER"
                 "${zz_source_normalized}"
