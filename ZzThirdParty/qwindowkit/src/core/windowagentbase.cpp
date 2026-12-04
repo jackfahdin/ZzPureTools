@@ -14,9 +14,10 @@
 #elif defined(Q_OS_MAC)
 #  include "cocoawindowcontext_p.h"
 #elif defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-#  include "qwindowkit_linux.h"
-#  include "linuxwaylandcontext_p.h"
-#  include "linuxx11context_p.h"
+#  include "qwindowkit_x11.h"
+#  include "qwindowkit_wayland.h"
+#  include "waylandcontext_p.h"
+#  include "x11context_p.h"
 #endif
 #include "qtwindowcontext_p.h"
 
@@ -36,6 +37,32 @@ namespace QWK {
 
         It processes some system events to remove the window's default title bar, and provides some
         shared methods for derived classes to call.
+
+        \section1 Hit tests
+
+        Hit tests classify a mouse position as a system button, as the draggable title bar, or
+        as client area. The title bar, the system buttons and the hit-test visible items take
+        part. Hit tests ignore an item in the following cases:
+
+        \list
+            \li The item or one of its ancestors is hidden.
+            \li The item or one of its ancestors is disabled.
+            \li For widgets, the widget or one of its ancestors has
+                Qt::WA_TransparentForMouseEvents set. Qt Quick has no corresponding attribute.
+            \li The position is outside the area in which Qt delivers mouse input to the item:
+                outside the rectangles and masks of a widget and its ancestors, or outside a Qt
+                Quick item after its full transform and its containment mask.
+            \li The position is outside the title bar. Only the part of a system button or of a
+                hit-test visible item inside the title bar takes part, and an item completely
+                outside the title bar is ignored.
+        \endlist
+
+        Without a title bar, or with an ignored title bar, the window has no draggable area and
+        no system buttons.
+
+        A fully transparent item is not ignored. Opacity 0, a QGraphicsOpacityEffect with
+        opacity 0, and a transparent background leave hit tests unchanged, because Qt delivers
+        mouse input to such items as well.
     */
 
     WindowAgentBasePrivate::WindowContextFactoryMethod
@@ -44,9 +71,6 @@ namespace QWK {
     WindowAgentBasePrivate::WindowAgentBasePrivate() = default;
 
     WindowAgentBasePrivate::~WindowAgentBasePrivate() = default;
-
-    void WindowAgentBasePrivate::init() {
-    }
 
     AbstractWindowContext *WindowAgentBasePrivate::createContext() const {
         if (windowContextFactoryMethod) {
@@ -60,12 +84,16 @@ namespace QWK {
 #  elif defined(Q_OS_MAC)
         return new CocoaWindowContext();
 #  elif defined(Q_OS_LINUX) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#    ifdef QWK_HAS_WAYLAND_CONTEXT
         if (Private::isWaylandPlatform() && Private::waylandAPI().isValid()) {
-            return new LinuxWaylandContext();
+            return new WaylandContext();
         }
+#    endif
+#    ifdef QWK_HAS_X11_CONTEXT
         if (Private::isX11Platform() && Private::x11API().isValid()) {
-            return new LinuxX11Context();
+            return new X11Context();
         }
+#    endif
 #  endif
         // Final fallback, no native features.
         return new QtWindowContext();
@@ -76,6 +104,47 @@ namespace QWK {
         auto ctx = createContext();
         ctx->setup(host, delegate);
         context.reset(ctx);
+    }
+
+    WindowAgentBasePrivate::SystemButtonList WindowAgentBasePrivate::systemButtons() const {
+        SystemButtonList result;
+        for (int i = WindowAgentBase::WindowIcon; i <= WindowAgentBase::Close; ++i) {
+            const auto role = static_cast<WindowAgentBase::SystemButton>(i);
+            if (auto button = context->systemButton(role)) {
+                result.append({role, button});
+            }
+        }
+        return result;
+    }
+
+    bool WindowAgentBasePrivate::replaceTitleBar(QObject *item) {
+        const auto cleared = systemButtons();
+        if (!context->setTitleBar(item)) {
+            return false;
+        }
+
+        QObject::disconnect(titleBarDestroyedConnection);
+        titleBarDestroyedConnection = {};
+        if (item) {
+            titleBarDestroyedConnection = QObject::connect(item, &QObject::destroyed, q_ptr,
+                                                           [this] { handleTitleBarDestroyed(); });
+        }
+
+        notifyTitleBarReplaced(item, cleared);
+        return true;
+    }
+
+    // The title bar is destroyed while this function runs. Its derived part, such as the QWidget
+    // or the QQuickItem, is already destroyed at this point, so only the QObject-level state and
+    // the pointers stored in the context are accessed.
+    void WindowAgentBasePrivate::handleTitleBarDestroyed() {
+        titleBarDestroyedConnection = {};
+        const auto cleared = systemButtons();
+        // QObject clears the title bar QPointer before it emits destroyed(), except for QWidget,
+        // whose destructor emits destroyed() earlier. setTitleBar(nullptr) would then compare
+        // equal and leave the registrations in place.
+        context->removeTitleBar();
+        notifyTitleBarDestroyed(cleared);
     }
 
     /*!
@@ -94,7 +163,32 @@ namespace QWK {
     }
 
     /*!
-        Sets the platform-related attribute for the window. Available attributes:
+        Sets the platform-related attribute for the window.
+
+        With a native window, changes are cached only after the platform accepts
+        them. Without one, values are cached for replay when the window is created. A successful
+        reentrant write or removal of the same key takes precedence over an outer
+        call; that outer call returns false. A rejected inner call leaves the outer
+        call eligible to commit. Changes to other keys are independent except
+        Windows material attributes sharing native effects and frame margins.
+
+        If the context is destroyed or the native window changes during the call,
+        the interrupted call returns false without committing its cached value.
+        This does not roll back native side effects already performed. On window
+        recreation, cached attributes are replayed in successful-write order;
+        entries changed by a callback are not replayed again from the old snapshot.
+        Unchanged entries rejected during replay are removed from the cache.
+
+        Available attributes:
+
+        Windows effect updates return false when a required platform call fails.
+        Mica and blur restore the last successfully applied QWK frame margins if
+        their effect setter fails. A failed restoration emits a warning; the cache
+        retains its last successful value, while native state may differ. Retry an
+        explicit value to repair it. Successful nested material updates, or partial
+        state left by a failed nested rollback, take precedence over older material
+        updates. A rejected inner call with restored state leaves the outer eligible.
+        Removing an absent cached value is a no-op, not a native-state reset.
 
         On Windows,
             \li \c no-system-menu: Specify a boolean value to disable the system menu.
@@ -109,7 +203,11 @@ namespace QWK {
                    follow the system again. These APIs affect the entire application;
                    QStyleHints::colorScheme() is available for reading since Qt 6.5.
             \li \c acrylic-material: Specify a boolean value to enable or disable acrylic material,
-                   this attribute is only available on Windows 11.
+                   this attribute is only available on Windows 11. Builds before 22621 use
+                   the private ACCENT_POLICY compatibility path; newer builds use DWM's
+                   system backdrop API. Failed platform operations return false. If rollback
+                   also fails, a warning is emitted and the last successful cached value
+                   is retained; retry an explicit boolean to repair the platform state.
             \li \c mica: Specify a boolean value to enable or disable mica material,
                    this attribute is only available on Windows 11.
             \li \c mica-alt: Specify a boolean value to enable or disable mica-alt material,
@@ -148,7 +246,8 @@ namespace QWK {
     }
 
     /*!
-        Shows the system menu, it's only implemented on Windows.
+        Shows the system menu at the global position \a pos, in Qt device-independent
+        coordinates, on supported platforms.
     */
     void WindowAgentBase::showSystemMenu(const QPoint &pos) {
         Q_D(WindowAgentBase);
@@ -160,7 +259,7 @@ namespace QWK {
     */
     void WindowAgentBase::centralize() {
         Q_D(WindowAgentBase);
-        d->context->virtual_hook(AbstractWindowContext::CentralizeHook, nullptr);
+        d->context->centralizeWindow();
     }
 
     /*!
@@ -168,7 +267,7 @@ namespace QWK {
     */
     void WindowAgentBase::raise() {
         Q_D(WindowAgentBase);
-        d->context->virtual_hook(AbstractWindowContext::RaiseWindowHook, nullptr);
+        d->context->raiseWindow();
     }
 
     /*!
@@ -177,8 +276,6 @@ namespace QWK {
     WindowAgentBase::WindowAgentBase(WindowAgentBasePrivate &d, QObject *parent)
         : QObject(parent), d_ptr(&d) {
         d.q_ptr = this;
-
-        d.init();
     }
 
 }

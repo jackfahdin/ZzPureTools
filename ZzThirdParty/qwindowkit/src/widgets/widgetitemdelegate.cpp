@@ -27,11 +27,11 @@ namespace QWK {
 
     protected:
         bool eventFilter(QObject *obj, QEvent *event) override {
-            Q_UNUSED(obj)
-            if (event->type() == QEvent::WinIdChange) {
-                context->notifyWinIdChange();
-            }
-            return false;
+            if (event->type() != QEvent::WinIdChange)
+                return false;
+            const QPointer<QObject> receiver(obj);
+            context->notifyWinIdChange();
+            return !receiver;
         }
 
         QWidget *widget;
@@ -40,10 +40,6 @@ namespace QWK {
     WidgetItemDelegate::WidgetItemDelegate() = default;
 
     WidgetItemDelegate::~WidgetItemDelegate() = default;
-
-    QWindow *WidgetItemDelegate::window(const QObject *obj) const {
-        return static_cast<const QWidget *>(obj)->windowHandle();
-    }
 
     bool WidgetItemDelegate::isEnabled(const QObject *obj) const {
         return static_cast<const QWidget *>(obj)->isEnabled();
@@ -58,6 +54,27 @@ namespace QWK {
         const QPoint originPoint = widget->mapTo(widget->window(), QPoint(0, 0));
         const QSize size = widget->size();
         return {originPoint, size};
+    }
+
+    bool WidgetItemDelegate::containsScenePoint(const QObject *obj, const QPoint &pos) const {
+        // Qt clips a widget to its ancestors and to the masks of all of them, and delivers a
+        // point to a widget only inside this area. Qt::WA_TransparentForMouseEvents disables
+        // the delivery of mouse events to a widget and its descendants. The same rules apply
+        // to hit tests.
+        auto widget = static_cast<const QWidget *>(obj);
+        const QWidget *window = widget->window();
+        for (auto w = widget;; w = w->parentWidget()) {
+            if (w->testAttribute(Qt::WA_TransparentForMouseEvents))
+                return false;
+            const QPoint local = w->mapFrom(window, pos);
+            if (!w->rect().contains(local))
+                return false;
+            const QRegion mask = w->mask();
+            if (!mask.isEmpty() && !mask.contains(local))
+                return false;
+            if (w == window)
+                return true;
+        }
     }
 
     QWindow *WidgetItemDelegate::hostWindow(const QObject *host) const {
@@ -91,11 +108,29 @@ namespace QWK {
     }
 
     void WidgetItemDelegate::setCursorShape(QObject *host, Qt::CursorShape shape) const {
-        static_cast<QWidget *>(host)->setCursor(QCursor(shape));
+        auto widget = static_cast<QWidget *>(host);
+        if (!m_savedCursor) {
+            m_savedCursor = widget->cursor();
+            m_hadExplicitCursor = widget->testAttribute(Qt::WA_SetCursor);
+        }
+        widget->setCursor(QCursor(shape));
     }
 
     void WidgetItemDelegate::restoreCursorShape(QObject *host) const {
-        static_cast<QWidget *>(host)->unsetCursor();
+        if (!m_savedCursor)
+            return;
+        const auto cursor = *m_savedCursor;
+        const bool explicitCursor = m_hadExplicitCursor;
+        // Clear before QWidget sends CursorChange, which can reenter or delete the agent.
+        m_savedCursor.reset();
+        auto widget = static_cast<QWidget *>(host);
+        if (explicitCursor)
+            widget->setCursor(cursor);
+        else {
+            // unsetCursor() only clears this attribute on non-window widgets.
+            widget->setAttribute(Qt::WA_SetCursor, false);
+            widget->unsetCursor();
+        }
     }
 
     Qt::WindowFlags WidgetItemDelegate::getWindowFlags(const QObject *host) const {

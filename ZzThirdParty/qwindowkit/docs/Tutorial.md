@@ -1,8 +1,8 @@
 # QWindowKit Tutorial
 
-**Language:** English | [简体中文](./tutorial.zh-CN.md)
+**Language:** English | [简体中文](./Tutorial.zh-CN.md)
 
-**Project README:** [English](../README.md) | [简体中文](../README.zh-CN.md)
+**Project README:** [English](../README.md) | [简体中文](./README.zh-CN.md)
 
 This tutorial shows how to use QWindowKit in Qt Widgets and Qt Quick applications to build a custom title bar while keeping native behaviors such as moving, resizing, system menus, and Windows Snap Layout.
 
@@ -256,8 +256,9 @@ Key points:
 
 - Each top-level window needs its own `WidgetWindowAgent`.
 - Call `setup(this)` as early as possible, especially before applying size constraints.
-- `setTitleBar()` marks the draggable title bar area.
+- `setTitleBar()` marks the draggable title bar area. Every change of the title bar, including the first assignment and the destruction of the title bar, unsets the system buttons and the hit-test visible controls, therefore they are registered after `setTitleBar()`.
 - Controls inside the title bar that need mouse input must be registered with `setHitTestVisible(widget, true)`.
+- Hit tests ignore some controls, for example hidden or disabled controls and the parts of controls outside the title bar. The complete rules are listed in [Hit-Test Rules](#hit-test-rules).
 - System button hints do not connect click behavior. You still connect the buttons yourself.
 
 ## Widgets: Interactive Title Bar Controls
@@ -304,6 +305,10 @@ Disable maximization:
 ```cpp
 setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 ```
+
+On macOS and in the Qt fallback context, a left double-click on the custom title bar of QWindowKit toggles between the maximized and the normal state only if `Qt::WindowMaximizeButtonHint` is set, the window is neither fixed-size nor fullscreen, and the pointer is in a draggable title bar area. Clearing the flag also disables the restoration of an already maximized window by double-click. The same rule applies to the `flags` of a Quick window. The rule does not prevent application code or a custom button handler from changing the window state directly.
+
+The macOS custom title bar applies this QWindowKit policy and does not read the Desktop & Dock preference for native title bar double-click actions. The native traffic-light buttons are independent of this custom title bar behavior.
 
 Create a fixed-size window:
 
@@ -447,6 +452,26 @@ Component.onCompleted: {
     windowAgent.setHitTestVisible(menuButton, true)
 }
 ```
+
+## Hit-Test Rules
+
+The window agent classifies every mouse position in the window as a system button, as the draggable title bar, or as client area. The title bar, the system buttons and the hit-test visible controls take part in this classification. The rules apply to Qt Widgets and Qt Quick alike unless a rule names one module.
+
+### Ignored Controls
+
+Hit tests ignore a control in the following cases:
+
+- The control or one of its ancestors is hidden.
+- The control or one of its ancestors is disabled.
+- Qt Widgets only: the control or one of its ancestors has `Qt::WA_TransparentForMouseEvents` set. Qt Quick has no corresponding item attribute.
+- The position is outside the area in which Qt delivers mouse input to the control. In Qt Widgets, the area is the intersection of the rectangles and masks of the widget and all its ancestors. In Qt Quick, the area is the item after its full transform, including `scale`, `rotation`, the `transform` list and the transforms of all ancestors, limited by `containmentMask` if set.
+- The position is outside the title bar. Only the part of a system button or of a hit-test visible control inside the title bar takes part in hit tests, and a control completely outside the title bar is ignored.
+
+If the title bar is not set or is ignored itself, the window has no draggable area and no system buttons. The area of an ignored hit-test visible control is draggable. The area of an ignored system button is draggable inside the title bar and client area outside it.
+
+### Fully Transparent Controls
+
+A fully transparent control is **not** ignored. Opacity 0 in Qt Quick, a `QGraphicsOpacityEffect` with opacity 0 in Qt Widgets, and a transparent background leave hit tests unchanged, because Qt delivers mouse input to such controls as well. A fully transparent hit-test visible control therefore still prevents dragging in its area, and a fully transparent system button still acts as a system button. Hiding or disabling the control removes it from hit tests.
 
 ## Windows Platform Effects
 

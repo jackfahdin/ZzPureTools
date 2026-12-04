@@ -12,6 +12,7 @@ set(_src
     windowagentbase.cpp
     windowitemdelegate_p.h
     windowitemdelegate.cpp
+    kernel/eventdispatch_p.h
     kernel/nativeeventfilter_p.h
     kernel/nativeeventfilter.cpp
     kernel/sharedeventfilter_p.h
@@ -19,6 +20,7 @@ set(_src
     kernel/winidchangeeventfilter_p.h
     kernel/winidchangeeventfilter.cpp
     shared/systemwindow_p.h
+    shared/screenrectcallback_p.h
     contexts/abstractwindowcontext_p.h
     contexts/abstractwindowcontext.cpp
     contexts/qtwindowcontext_p.h
@@ -37,8 +39,10 @@ if(WIN32)
 elseif(APPLE)
 else()
     list(APPEND _src
-        qwindowkit_linux.h
-        qwindowkit_linux.cpp
+        qwindowkit_x11.h
+        qwindowkit_x11.cpp
+        qwindowkit_wayland.h
+        qwindowkit_wayland.cpp
     )
 endif()
 
@@ -47,7 +51,7 @@ if(WIN32)
         contexts/win32windowcontext_p.h
         contexts/win32windowcontext.cpp
     )
-    list(APPEND _links_private uxtheme)
+    list(APPEND _links_private uxtheme advapi32)
 elseif(APPLE)
     list(APPEND _src
         contexts/cocoawindowcontext_p.h
@@ -60,10 +64,10 @@ elseif(APPLE)
     )
 else()
     list(APPEND _src
-        contexts/linuxx11context_p.h
-        contexts/linuxx11context.cpp
-        contexts/linuxwaylandcontext_p.h
-        contexts/linuxwaylandcontext.cpp
+        contexts/x11context_p.h
+        contexts/x11context.cpp
+        contexts/waylandcontext_p.h
+        contexts/waylandcontext.cpp
     )
 endif()
 
@@ -73,6 +77,7 @@ if(QWINDOWKIT_ENABLE_STYLE_AGENT)
     list(APPEND _src
         style/styleagent.h
         style/styleagent_p.h
+        style/styleagentregistry_p.h
         style/styleagent.cpp
     )
 
@@ -105,6 +110,11 @@ qwk_sync_headers(${PROJECT_NAME}
     INSTALL_DIR "${QWINDOWKIT_HEADER_INSTALL_DIR}"
     ${_sync_include_options}
 )
+
+# QWKQuick's type registrar needs the inherited methods and SystemButton enum.
+if(QWINDOWKIT_BUILD_QUICK AND QT_VERSION VERSION_GREATER_EQUAL 6.3)
+    qt6_extract_metatypes(${PROJECT_NAME})
+endif()
 
 set(QWINDOWKIT_ENABLED_TARGETS ${QWINDOWKIT_ENABLED_TARGETS} ${PROJECT_NAME} PARENT_SCOPE)
 set(QWINDOWKIT_ENABLED_SUBDIRECTORIES ${QWINDOWKIT_ENABLED_SUBDIRECTORIES} core PARENT_SCOPE)

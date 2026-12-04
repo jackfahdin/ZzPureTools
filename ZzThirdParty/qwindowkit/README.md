@@ -1,8 +1,10 @@
 # QWindowKit
 
-**Language:** English | [简体中文](./README.zh-CN.md)
+**Language:** English | [简体中文](./docs/README.zh-CN.md)
 
-**Tutorials:** [English tutorial](./docs/tutorial.en-US.md) | [简体中文教程](./docs/tutorial.zh-CN.md)
+**Tutorials:** [English tutorial](./docs/Tutorial.md) | [简体中文教程](./docs/Tutorial.zh-CN.md)
+
+**Changelog:** [English](./CHANGELOG.md) | [简体中文](./docs/CHANGELOG.zh-CN.md)
 
 QWindowKit is a cross-platform window customization framework for Qt Widgets and Qt Quick. It helps applications replace the native title bar with a custom title bar while preserving important system behaviors such as window moving, resizing, system menus, and Windows Snap Layout.
 
@@ -154,6 +156,18 @@ target_link_libraries(my_quick_app PRIVATE
 
 QWindowKit can also be added as a CMake subdirectory when it is vendored into your project.
 
+With Qt 6.3 or later, the Quick module build generates `qml/QWindowKit/qmldir` and `qml/QWindowKit/QWKQuick.qmltypes` under `QWINDOWKIT_BUILD_DIR` and installs both files to `<INSTALL_DIR>/qml/QWindowKit`. Both CMake integration methods set `QWindowKit_QML_IMPORT_PATH` to the QML import root. Add this directory to the Qt Creator code model and to the QML module of the application:
+
+```cmake
+list(APPEND QML_IMPORT_PATH "${QWindowKit_QML_IMPORT_PATH}")
+list(REMOVE_DUPLICATES QML_IMPORT_PATH)
+set(QML_IMPORT_PATH "${QML_IMPORT_PATH}" CACHE STRING "QML import paths" FORCE)
+# With qt_add_qml_module(my_quick_app ...), also pass:
+# IMPORT_PATH "${QWindowKit_QML_IMPORT_PATH}"
+```
+
+Other editors require the same directory in the import paths of the QML language server. `qmllint -I <INSTALL_DIR>/qml <file.qml>` checks a QML file against the installed metadata. Applications still link `QWindowKit::Quick` and call `QWK::registerTypes(&engine)` before loading QML, including in static builds, because the module installs no runtime plugin. Qt 5 and Qt 6.0 to 6.2 retain procedural registration and generate no tooling metadata.
+
 ### qmake
 
 After installing QWindowKit with CMake, include the generated `.pri` file:
@@ -168,7 +182,7 @@ include("<INSTALL_DIR>/share/QWindowKit/qmake/QWKQuick.pri")
 
 ### Visual Studio
 
-For MSBuild projects, see [Visual Studio Guide](./docs/visual-studio-guide.md).
+For MSBuild projects, see [Visual Studio Guide](./docs/VisualStudioGuide.md).
 
 ## Quick Start: Qt Widgets
 
@@ -232,7 +246,7 @@ agent->setHitTestVisible(menuBar, true);
 agent->setHitTestVisible(searchBox, true);
 ```
 
-Areas inside the title bar that are not hit-test visible are treated as draggable window space.
+Areas inside the title bar that are not hit-test visible are treated as draggable window space. Hit tests ignore hidden, disabled and mouse-transparent controls and the parts of controls outside the title bar. Fully transparent controls are not ignored and still take part in hit tests. The complete rules are listed in [Hit-Test Rules](docs/Tutorial.md#hit-test-rules).
 
 ## Quick Start: Qt Quick
 
@@ -309,7 +323,7 @@ agent->setWindowAttribute(QStringLiteral("dwm-blur"), false);
 agent->setWindowAttribute(QStringLiteral("dwm-border-color"), QColor("#3367d6"));
 ```
 
-`dark-mode` configures the native Windows appearance; it does not synchronize the application theme used by Qt controls. Applications should set Qt's color scheme when switching their application theme. `QStyleHints::colorScheme()` is available since Qt 6.5, while `setColorScheme()` and `unsetColorScheme()` require Qt 6.8 or later. See [Synchronizing Light and Dark Themes](./docs/tutorial.en-US.md#synchronizing-light-and-dark-themes) in the tutorial.
+`dark-mode` configures the native Windows appearance; it does not synchronize the application theme used by Qt controls. Applications should set Qt's color scheme when switching their application theme. `QStyleHints::colorScheme()` is available since Qt 6.5, while `setColorScheme()` and `unsetColorScheme()` require Qt 6.8 or later. See [Synchronizing Light and Dark Themes](./docs/Tutorial.md#synchronizing-light-and-dark-themes) in the tutorial.
 
 macOS examples:
 
@@ -321,7 +335,7 @@ agent->setWindowAttribute(QStringLiteral("glass-corner-radius"), 24.0);
 agent->setWindowAttribute(QStringLiteral("glass-tint-color"), QColor(255, 255, 255, 46));
 ```
 
-See [the English tutorial](./docs/tutorial.en-US.md) for more complete examples.
+See [the English tutorial](./docs/Tutorial.md) for more complete examples.
 
 ## Important Notes
 
@@ -357,10 +371,10 @@ For Qt Quick with D3D11/D3D12, a white line may appear at the top of the window 
 
 ## Documentation
 
-- [English tutorial](./docs/tutorial.en-US.md)
-- [Simplified Chinese tutorial](./docs/tutorial.zh-CN.md)
-- [Visual Studio Guide](./docs/visual-studio-guide.md)
-- [FramelessHelper Related](./docs/framelesshelper-related.md)
+- [English tutorial](./docs/Tutorial.md)
+- [Simplified Chinese tutorial](./docs/Tutorial.zh-CN.md)
+- [Visual Studio Guide](./docs/VisualStudioGuide.md)
+- [FramelessHelper Related](./docs/FramelessHelperRelated.md)
 - [Examples](./examples)
 
 ## Community

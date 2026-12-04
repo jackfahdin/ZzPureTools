@@ -15,9 +15,11 @@
 
 #include <QtGui/QGuiApplication>
 #include <QtGui/QColor>
+#include <QtCore/QScopeGuard>
 
 #include "qwkglobal_p.h"
 #include "systemwindow_p.h"
+#include "screenrectcallback_p.h"
 
 // https://forgetsou.github.io/2020/11/06/macos%E5%BC%80%E5%8F%91-%E5%85%B3%E9%97%AD-%E6%9C%80%E5%B0%8F%E5%8C%96-%E5%85%A8%E5%B1%8F%E5%B1%85%E4%B8%AD%E5%A4%84%E7%90%86(%E4%BB%BFMac%20QQ)/
 // https://nyrra33.com/2019/03/26/changing-titlebars-height/
@@ -137,13 +139,13 @@ public:
 - (instancetype)initWithProxy:(QWK::NSWindowProxy*)proxy;
 @end
 
-// AppKit re-shows the traffic-light buttons after panels close, so we use this to detect that and
-// re-hide them.
+// Observe AppKit changes to the traffic-light buttons' visibility and position.
 @interface QWK_NSButtonObserver : NSObject
 - (instancetype)initWithProxy:(QWK::NSWindowProxy *)proxy;
 
 - (void)attach:(NSArray<NSButton *> *)buttons;
 - (void)detach;
+- (void)setObservesFrames:(BOOL)enabled;
 @end
 
 //
@@ -166,7 +168,7 @@ namespace QWK {
         };
 
         NSWindowProxy(NSView *macView) {
-            nsview = macView;
+            nsview = [macView retain];
 
             observer = [[QWK_NSViewObserver alloc] initWithProxy:this];
             [nsview addObserver:observer
@@ -179,19 +181,24 @@ namespace QWK {
 
         ~NSWindowProxy() override {
             lifetimeToken->store(false, std::memory_order_release);
-            
+
             [buttonObserver release];
 
             [nsview removeObserver:observer forKeyPath:@"window"];
             [observer release];
+
+            [nsview release];
         }
 
         // Delegate
         void windowEvent(NSEventType eventType) override {
+            const auto alive = lifetimeToken;
             switch (eventType) {
                 case WillExitFullScreen: {
                     auto nswindow = [nsview window];
                     nswindow.titleVisibility = NSWindowTitleHidden;
+                    if (!alive->load(std::memory_order_acquire))
+                        return;
                     if (!screenRectCallback || !systemButtonVisible)
                         return;
 
@@ -207,6 +214,8 @@ namespace QWK {
                         return;
 
                     setButtonsVisible(systemButtonVisible);
+                    if (!alive->load(std::memory_order_acquire))
+                        return;
 
                     updateSystemButtonRect();
                     break;
@@ -233,10 +242,12 @@ namespace QWK {
 
         // System buttons visibility
         void setSystemButtonVisible(bool visible) {
+            const auto alive = lifetimeToken;
             systemButtonVisible = visible;
             setButtonsVisible(visible);
 
-            if (!screenRectCallback || !visible) {
+            if (!alive->load(std::memory_order_acquire) || !screenRectCallback ||
+                !systemButtonVisible) {
                 return;
             }
             updateSystemButtonRect();
@@ -244,16 +255,46 @@ namespace QWK {
 
         // System buttons area
         void setScreenRectCallback(const ScreenRectCallback &callback) {
-            screenRectCallback = callback;
+            const auto alive = lifetimeToken;
+            screenRectCallback.set(callback);
+            [buttonObserver setObservesFrames:bool(screenRectCallback)];
 
-            if (!callback || !systemButtonVisible) {
+            if (!alive->load(std::memory_order_acquire) || !screenRectCallback ||
+                !systemButtonVisible) {
                 return;
             }
             updateSystemButtonRect();
         }
 
+        void requestSystemButtonRectUpdate() {
+            if (!screenRectCallback || !systemButtonVisible || updatingSystemButtonRect ||
+                systemButtonRectUpdatePending) {
+                return;
+            }
+
+            // AppKit moves the buttons one at a time during title-bar layout. Restore the
+            // custom area after that layout returns, coalescing notifications from all buttons.
+            systemButtonRectUpdatePending = true;
+            const auto token = lifetimeToken;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!token->load(std::memory_order_acquire)) {
+                    return;
+                }
+                systemButtonRectUpdatePending = false;
+                updateSystemButtonRect();
+            });
+        }
+
         void updateSystemButtonRect() {
-            if (!screenRectCallback || !systemButtonVisible) {
+            const auto callback = screenRectCallback.snapshot();
+            const auto alive = lifetimeToken;
+            const auto isCurrent = [this, callback, alive] {
+                return alive->load(std::memory_order_acquire) && callback.isCurrent() &&
+                       systemButtonVisible;
+            };
+            // Let AppKit position the buttons while the window is in native fullscreen.
+            if (!callback || !isCurrent() || updatingSystemButtonRect ||
+                ([nsview window].styleMask & NSWindowStyleMaskFullScreen)) {
                 return;
             }
             const auto &buttons = systemButtons();
@@ -299,7 +340,12 @@ namespace QWK {
             auto height = refButton.frame.size.height;
 
             auto viewSize = nsview.frame.size;
-            QPoint center = screenRectCallback(QSize(viewSize.width, titlebarHeight)).center();
+            const QRect area = callback(QSize(viewSize.width, titlebarHeight));
+            // A Quick area can be detached, destroyed or moved to another window.
+            // Keep the existing native layout until the callback has a usable host area.
+            if (area.isEmpty() || !isCurrent())
+                return;
+            QPoint center = area.center();
 
             // The origin of the NSWindow coordinate system is in the lower left corner, we
             // do the necessary transformations
@@ -310,8 +356,24 @@ namespace QWK {
                 center.x() - width / 2,
                 center.y() - height / 2,
             };
+
+            const auto moveButton = [](NSButton *button, NSPoint origin) {
+                if (!NSEqualPoints(button.frame.origin, origin)) {
+                    [button setFrameOrigin:origin];
+                }
+            };
+
+            // Our own frame notifications must not schedule another positioning pass. A callback
+            // during a move can stop the pass early, and the flag must not remain set.
+            updatingSystemButtonRect = true;
+            const auto resetUpdating = qScopeGuard([this, alive] {
+                if (alive->load(std::memory_order_acquire))
+                    updatingSystemButtonRect = false;
+            });
             if (midButton) {
-                [midButton setFrameOrigin:centerOrigin];
+                moveButton(midButton, centerOrigin);
+                if (!isCurrent())
+                    return;
             }
 
             // Left button
@@ -320,7 +382,9 @@ namespace QWK {
                     centerOrigin.x - spacing,
                     centerOrigin.y,
                 };
-                [leftButton setFrameOrigin:leftOrigin];
+                moveButton(leftButton, leftOrigin);
+                if (!isCurrent())
+                    return;
             }
 
             // Right button
@@ -329,7 +393,7 @@ namespace QWK {
                     centerOrigin.x + spacing,
                     centerOrigin.y,
                 };
-                [rightButton setFrameOrigin:rightOrigin];
+                moveButton(rightButton, rightOrigin);
             }
         }
 
@@ -345,18 +409,31 @@ namespace QWK {
         }
 
         void setButtonsVisible(bool visible) {
+            const auto alive = lifetimeToken;
+            const auto revision = ++buttonVisibilityRevision;
+            const bool previousCheck = checkButton;
             checkButton = false;
+            const auto restoreCheck = qScopeGuard([this, alive, previousCheck] {
+                if (alive->load(std::memory_order_acquire))
+                    checkButton = previousCheck;
+            });
 
             for (NSButton * button : systemButtons()) {
                 button.hidden = !visible;
+                if (!alive->load(std::memory_order_acquire) || buttonVisibilityRevision != revision)
+                    return;
             }
+        }
 
-            checkButton = true;
+        std::shared_ptr<std::atomic_bool> lifetimeGuard() const {
+            return lifetimeToken;
         }
 
         bool hasButtonVisible() const { return systemButtonVisible; }
 
         bool hasCheckButton() const { return checkButton; }
+
+        bool hasSystemButtonArea() const { return bool(screenRectCallback); }
 
         inline int titleBarHeight() const {
             auto nswindow = [nsview window];
@@ -607,45 +684,66 @@ namespace QWK {
 
         // System title bar
         void setSystemTitleBarVisible(const bool visible) {
+            const auto lifetimeToken_ = lifetimeToken;
+            const auto isAlive = [lifetimeToken_] {
+                return lifetimeToken_->load(std::memory_order_acquire);
+            };
             auto nswindow = [nsview window];
             if (!nswindow) {
                 return;
             }
 
             nsview.wantsLayer = YES;
+            if (!isAlive())
+                return;
             nswindow.styleMask |= NSWindowStyleMaskResizable;
+            if (!isAlive())
+                return;
             if (visible) {
                 nswindow.styleMask &= ~NSWindowStyleMaskFullSizeContentView;
             } else {
                 nswindow.styleMask |= NSWindowStyleMaskFullSizeContentView;
             }
+            if (!isAlive())
+                return;
             nswindow.titlebarAppearsTransparent = (visible ? NO : YES);
+            if (!isAlive())
+                return;
             nswindow.titleVisibility = (visible || (nswindow.styleMask & NSWindowStyleMaskFullScreen) ? NSWindowTitleVisible : NSWindowTitleHidden);
+            if (!isAlive())
+                return;
             nswindow.hasShadow = YES;
+            if (!isAlive())
+                return;
             // nswindow.showsToolbarButton = NO;
             nswindow.movableByWindowBackground = NO;
+            if (!isAlive())
+                return;
             // Keep Fill/Center enabled; Qt's event filter owns title-bar dragging.
             // See https://developer.apple.com/documentation/appkit/nswindow/ismovable?language=objc
             nswindow.movable = YES;
+            if (!isAlive())
+                return;
 
-            NSWindowProxy *self_ = this;
-            const auto lifetimeToken_ = lifetimeToken;
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!lifetimeToken_->load(std::memory_order_acquire)) {
                     return;
                 }
-                
+
+                setButtonsVisible(systemButtonVisible);
+                if (!lifetimeToken_->load(std::memory_order_acquire))
+                    return;
                 NSMutableArray<NSButton *> *array = [NSMutableArray arrayWithCapacity:3];
-                for (NSButton *button : self_->systemButtons()) {
+                for (NSButton *button : systemButtons()) {
                     if (!button) {
                         continue;
                     }
-                    button.hidden = !self_->systemButtonVisible;
                     [array addObject:button];
                 }
 
-                // Attach observer to get notified when AppKit reshows buttons.
-                [self_->buttonObserver attach:array];
+                // AppKit can lay out the buttons again during the first display cycle.
+                [buttonObserver attach:array];
+                updateSystemButtonRect();
             });
         }
 
@@ -659,18 +757,6 @@ namespace QWK {
             oldSetTitlebarAppearsTransparent =
                 reinterpret_cast<setTitlebarAppearsTransparentPtr>(method_setImplementation(
                     method, reinterpret_cast<IMP>(setTitlebarAppearsTransparent)));
-
-#if 0
-            method = class_getInstanceMethod(windowClass, @selector(canBecomeKeyWindow));
-            oldCanBecomeKeyWindow = reinterpret_cast<canBecomeKeyWindowPtr>(method_setImplementation(method, reinterpret_cast<IMP>(canBecomeKeyWindow)));
-
-            method = class_getInstanceMethod(windowClass, @selector(canBecomeMainWindow));
-            oldCanBecomeMainWindow = reinterpret_cast<canBecomeMainWindowPtr>(method_setImplementation(method, reinterpret_cast<IMP>(canBecomeMainWindow)));
-#endif
-
-            method = class_getInstanceMethod(windowClass, @selector(sendEvent:));
-            oldSendEvent = reinterpret_cast<sendEventPtr>(
-                method_setImplementation(method, reinterpret_cast<IMP>(sendEvent)));
 
             viewClass = nativeViewClass;
             method = class_getInstanceMethod(viewClass, @selector(mouseDownCanMoveWindow));
@@ -692,20 +778,6 @@ namespace QWK {
             method_setImplementation(method,
                                      reinterpret_cast<IMP>(oldSetTitlebarAppearsTransparent));
             oldSetTitlebarAppearsTransparent = nil;
-
-#if 0
-            method = class_getInstanceMethod(windowClass, @selector(canBecomeKeyWindow));
-            method_setImplementation(method, reinterpret_cast<IMP>(oldCanBecomeKeyWindow));
-            oldCanBecomeKeyWindow = nil;
-
-            method = class_getInstanceMethod(windowClass, @selector(canBecomeMainWindow));
-            method_setImplementation(method, reinterpret_cast<IMP>(oldCanBecomeMainWindow));
-            oldCanBecomeMainWindow = nil;
-#endif
-
-            method = class_getInstanceMethod(windowClass, @selector(sendEvent:));
-            method_setImplementation(method, reinterpret_cast<IMP>(oldSendEvent));
-            oldSendEvent = nil;
 
             method = class_getInstanceMethod(viewClass, @selector(mouseDownCanMoveWindow));
             class_replaceMethod(viewClass, @selector(mouseDownCanMoveWindow),
@@ -729,34 +801,6 @@ namespace QWK {
             }
 
             return oldMouseDownCanMoveWindow(obj, sel);
-        }
-
-        static BOOL canBecomeKeyWindow(id obj, SEL sel) {
-            auto nswindow = reinterpret_cast<NSWindow *>(obj);
-            auto nsview = [nswindow contentView];
-            if (g_proxyList->contains(reinterpret_cast<WId>(nsview))) {
-                return YES;
-            }
-
-            if (oldCanBecomeKeyWindow) {
-                return oldCanBecomeKeyWindow(obj, sel);
-            }
-
-            return YES;
-        }
-
-        static BOOL canBecomeMainWindow(id obj, SEL sel) {
-            auto nswindow = reinterpret_cast<NSWindow *>(obj);
-            auto nsview = [nswindow contentView];
-            if (g_proxyList->contains(reinterpret_cast<WId>(nsview))) {
-                return YES;
-            }
-
-            if (oldCanBecomeMainWindow) {
-                return oldCanBecomeMainWindow(obj, sel);
-            }
-
-            return YES;
         }
 
         static void setStyleMask(id obj, SEL sel, NSWindowStyleMask styleMask) {
@@ -783,27 +827,6 @@ namespace QWK {
             }
         }
 
-        static void sendEvent(id obj, SEL sel, NSEvent *event) {
-            if (oldSendEvent) {
-                oldSendEvent(obj, sel, event);
-            }
-
-#if 0
-            const auto nswindow = reinterpret_cast<NSWindow *>(obj);
-            const auto it = instances.find(nswindow);
-            if (it == instances.end()) {
-                return;
-            }
-
-            NSWindowProxy *proxy = it.value();
-            if (event.type == NSEventTypeLeftMouseDown) {
-                proxy->lastMouseDownEvent = event;
-                QCoreApplication::processEvents();
-                proxy->lastMouseDownEvent = nil;
-            }
-#endif
-        }
-
     private:
         Q_DISABLE_COPY(NSWindowProxy)
 
@@ -815,7 +838,10 @@ namespace QWK {
         
         bool systemButtonVisible = true;
         bool checkButton = true;
-        ScreenRectCallback screenRectCallback;
+        bool updatingSystemButtonRect = false;
+        bool systemButtonRectUpdatePending = false;
+        quint64 buttonVisibilityRevision = 0;
+        Private::ScreenRectCallbackState screenRectCallback;
 
         GlassMode glassMode = GlassMode::None;
         qreal glassCornerRadius = 0;
@@ -827,31 +853,15 @@ namespace QWK {
 
         static inline QWK_NSWindowObserver *windowObserver = nil;
 
-        // NSEvent *lastMouseDownEvent = nil;
-
         using setStyleMaskPtr = void (*)(id, SEL, NSWindowStyleMask);
         static inline setStyleMaskPtr oldSetStyleMask = nil;
 
         using setTitlebarAppearsTransparentPtr = void (*)(id, SEL, BOOL);
         static inline setTitlebarAppearsTransparentPtr oldSetTitlebarAppearsTransparent = nil;
 
-        using canBecomeKeyWindowPtr = BOOL (*)(id, SEL);
-        static inline canBecomeKeyWindowPtr oldCanBecomeKeyWindow = nil;
-
-        using canBecomeMainWindowPtr = BOOL (*)(id, SEL);
-        static inline canBecomeMainWindowPtr oldCanBecomeMainWindow = nil;
-
-        using sendEventPtr = void (*)(id, SEL, NSEvent *);
-        static inline sendEventPtr oldSendEvent = nil;
-
         using mouseDownCanMoveWindowPtr = BOOL (*)(id, SEL);
         static inline mouseDownCanMoveWindowPtr oldMouseDownCanMoveWindow = nil;
     };
-
-    static inline NSWindow *mac_getNSWindow(const WId windowId) {
-        const auto nsview = reinterpret_cast<NSView *>(windowId);
-        return [nsview window];
-    }
 
     static inline NSWindowProxy *ensureWindowProxy(const WId windowId) {
         NSView *nsview = reinterpret_cast<NSView *>(windowId);
@@ -900,12 +910,11 @@ namespace QWK {
 
     private:
         AbstractWindowContext *m_context;
-        bool m_cursorShapeChanged;
         WindowStatus m_windowStatus;
     };
 
     CocoaWindowEventFilter::CocoaWindowEventFilter(AbstractWindowContext *context)
-        : m_context(context), m_cursorShapeChanged(false), m_windowStatus(Idle) {
+        : m_context(context), m_windowStatus(Idle) {
         m_context->installSharedEventFilter(this);
     }
 
@@ -996,7 +1005,9 @@ namespace QWK {
                 if (me->button() == Qt::LeftButton && inTitleBar && !m_context->isHostSizeFixed()) {
                     Qt::WindowFlags windowFlags = delegate->getWindowFlags(host);
                     Qt::WindowStates windowState = delegate->getWindowState(host);
-                    if (!(windowState & Qt::WindowFullScreen)) {
+                    // Match the documented maximize opt-out and the Qt fallback policy.
+                    if ((windowFlags & Qt::WindowMaximizeButtonHint) &&
+                        !(windowState & Qt::WindowFullScreen)) {
                         if (windowState & Qt::WindowMaximized) {
                             delegate->setWindowState(host, windowState & ~Qt::WindowMaximized);
                         } else {
@@ -1027,26 +1038,17 @@ namespace QWK {
         return QStringLiteral("cocoa");
     }
 
-    void CocoaWindowContext::virtual_hook(int id, void *data) {
-        switch (id) {
-            case SystemButtonAreaChangedHook: {
-                // This hook fires whenever the callback is set or the system button area item
-                // moves or resizes, and both happen freely before the window has a native
-                // handle. Calling ensureWindowProxy() with a null WId would swizzle against a
-                // nil view class and park a bogus proxy in g_proxyList, which then never gets
-                // empty again and prevents the real window from ever being set up. The callback
-                // is kept in m_systemButtonAreaCallback and applied by winIdChanged() as soon as
-                // the window exists, so there is nothing to do here yet.
-                if (!m_windowId)
-                    return;
-                ensureWindowProxy(m_windowId)->setScreenRectCallback(m_systemButtonAreaCallback);
-                return;
-            }
-
-            default:
-                break;
-        }
-        AbstractWindowContext::virtual_hook(id, data);
+    void CocoaWindowContext::updateSystemButtonArea() {
+        // This function runs whenever the callback is set or the system button area item
+        // moves or resizes, and both happen freely before the window has a native
+        // handle. Calling ensureWindowProxy() with a null WId would swizzle against a
+        // nil view class and park a bogus proxy in g_proxyList, which then never gets
+        // empty again and prevents the real window from ever being set up. The callback
+        // is kept in m_systemButtonAreaCallback and applied by winIdChanged() as soon as
+        // the window exists, so there is nothing to do here yet.
+        if (!m_windowId)
+            return;
+        ensureWindowProxy(m_windowId)->setScreenRectCallback(m_systemButtonAreaCallback);
     }
 
     QVariant CocoaWindowContext::windowAttribute(const QString &key) const {
@@ -1059,28 +1061,36 @@ namespace QWK {
     }
 
     void CocoaWindowContext::winIdChanged(WId winId, WId oldWinId) {
+        const QPointer<CocoaWindowContext> guard(this);
+        const auto revision = m_windowRevision;
         // If the original window id is valid, remove all resources related
         if (oldWinId) {
             releaseWindowProxy(oldWinId);
         }
 
-        if (!winId) {
+        if (!guard || guard->m_windowRevision != revision || !winId) {
             return;
         }
 
         // Allocate new resources
         const auto proxy = ensureWindowProxy(winId);
         if (proxy) {
-            proxy->setSystemButtonVisible(!windowAttribute(QStringLiteral("no-system-buttons")).toBool());
-            proxy->setScreenRectCallback(m_systemButtonAreaCallback);
+            const auto alive = proxy->lifetimeGuard();
+            const auto isCurrent = [guard, revision, winId, proxy, alive] {
+                return alive->load(std::memory_order_acquire) && guard &&
+                       guard->m_windowRevision == revision && g_proxyList->value(winId) == proxy;
+            };
             proxy->setSystemTitleBarVisible(false);
+            if (!isCurrent())
+                return;
+            proxy->setSystemButtonVisible(!windowAttribute(QStringLiteral("no-system-buttons")).toBool());
+            if (!isCurrent())
+                return;
+            proxy->setScreenRectCallback(m_systemButtonAreaCallback);
         }
     }
 
-    bool CocoaWindowContext::windowAttributeChanged(const QString &key, const QVariant &attribute,
-                                                    const QVariant &oldAttribute) {
-        Q_UNUSED(oldAttribute)
-
+    bool CocoaWindowContext::windowAttributeChanged(const QString &key, const QVariant &attribute) {
         Q_ASSERT(m_windowId);
 
         if (key == QStringLiteral("no-system-buttons")) {
@@ -1194,7 +1204,6 @@ namespace QWK {
         }
         return false;
     }
-
 }
 
 @implementation QWK_NSViewObserver {
@@ -1219,8 +1228,11 @@ namespace QWK {
         NSWindow* newWindow = change[NSKeyValueChangeNewKey];
         // NSWindow* oldWindow = change[NSKeyValueChangeOldKey];
         if (newWindow) {
-            _proxy->setSystemTitleBarVisible(false);
-            _proxy->updateSystemButtonRect();
+            auto *proxy = _proxy;
+            const auto alive = proxy->lifetimeGuard();
+            proxy->setSystemTitleBarVisible(false);
+            if (alive->load(std::memory_order_acquire))
+                proxy->updateSystemButtonRect();
         }
     }
 }
@@ -1230,12 +1242,15 @@ namespace QWK {
 @implementation QWK_NSButtonObserver {
     QWK::NSWindowProxy *_proxy;
     NSMutableArray<NSButton *> *_buttons;
+    NSMutableArray<NSNumber *> *_originalFrameNotifications;
+    BOOL _observesFrames;
 }
 
 - (instancetype)initWithProxy:(QWK::NSWindowProxy *)proxy {
     if (self = [super init]) {
         _proxy = proxy;
         _buttons = [[NSMutableArray alloc] init];
+        _originalFrameNotifications = [[NSMutableArray alloc] init];
     }
     return self;
 }
@@ -1243,10 +1258,12 @@ namespace QWK {
 - (void)dealloc {
     [self detach];
     [_buttons release];
+    [_originalFrameNotifications release];
     [super dealloc];
 }
 
 - (void)detach {
+    [self setObservesFrames:NO];
     for (NSButton *button in _buttons) {
         [button removeObserver:self forKeyPath:@"hidden"];
     }
@@ -1259,6 +1276,37 @@ namespace QWK {
         [button addObserver:self forKeyPath:@"hidden" options:0 context:nil];
         [_buttons addObject:button];
     }
+    [self setObservesFrames:_proxy->hasSystemButtonArea()];
+}
+
+- (void)setObservesFrames:(BOOL)enabled {
+    if (_observesFrames == enabled) {
+        return;
+    }
+    _observesFrames = enabled;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    if (enabled) {
+        for (NSButton *button in _buttons) {
+            [_originalFrameNotifications addObject:@(button.postsFrameChangedNotifications)];
+            button.postsFrameChangedNotifications = YES;
+            [center addObserver:self
+                       selector:@selector(buttonFrameDidChange:)
+                           name:NSViewFrameDidChangeNotification
+                         object:button];
+        }
+    } else {
+        NSUInteger index = 0;
+        for (NSButton *button in _buttons) {
+            [center removeObserver:self name:NSViewFrameDidChangeNotification object:button];
+            button.postsFrameChangedNotifications =
+                [_originalFrameNotifications[index++] boolValue];
+        }
+        [_originalFrameNotifications removeAllObjects];
+    }
+}
+
+- (void)buttonFrameDidChange:(NSNotification *)notification {
+    _proxy->requestSystemButtonRectUpdate();
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath

@@ -25,9 +25,6 @@ namespace QWK {
 
     WidgetWindowAgentPrivate::~WidgetWindowAgentPrivate() = default;
 
-    void WidgetWindowAgentPrivate::init() {
-    }
-
     /*!
         Constructs a widget agent, it's better to set the widget to setup as \a parent.
     */
@@ -58,7 +55,7 @@ namespace QWK {
 #endif
 
         Q_D(WidgetWindowAgent);
-        if (d->hostWidget) {
+        if (d->context) {
             return false;
         }
 
@@ -71,8 +68,10 @@ namespace QWK {
         // w->setAttribute(Qt::WA_NativeWindow); // ### FIXME: Check
 
         d->setup(w, new WidgetItemDelegate());
-        d->hostWidget = w;
 
+#ifdef Q_OS_MAC
+        d->setupCocoaWindow();
+#endif
 #if defined(Q_OS_WINDOWS) && QWINDOWKIT_CONFIG(ENABLE_WINDOWS_SYSTEM_BORDERS)
         d->setupWindows10BorderWorkaround();
 #endif
@@ -88,22 +87,57 @@ namespace QWK {
     }
 
     /*!
-        Sets the title bar widget, all system button and hit-test visible widget references that
-        have been set will be removed.
+        Sets the title bar widget to \a w. Passing \c nullptr removes the title bar. All system
+        buttons and hit-test visible widgets are unset when the title bar changes. The title bar
+        is unset in the same way when it is destroyed. The registered objects are not deleted.
+        Setting the current title bar again changes nothing and emits no signal.
+
+        A system button or hit-test visible widget must be unset before it is moved out of the
+        title bar, see \sa setSystemButton and \sa setHitTestVisible. The title bar must be set to
+        \c nullptr before it is moved out of the window.
+
+        Hit tests ignore the title bar in the cases listed in the hit-test rules of
+        WindowAgentBase. An ignored title bar disables dragging and all system buttons.
     */
     void WidgetWindowAgent::setTitleBar(QWidget *w) {
         Q_D(WidgetWindowAgent);
-        if (!d->context->setTitleBar(w)) {
-            return;
+        d->replaceTitleBar(w);
+    }
+
+    void WidgetWindowAgentPrivate::notifyTitleBarReplaced(QObject *item,
+                                                          const SystemButtonList &clearedButtons) {
+        Q_Q(WidgetWindowAgent);
+        for (const auto &entry : clearedButtons) {
+            Q_EMIT q->systemButtonChanged(entry.first, nullptr);
         }
 #ifdef Q_OS_MAC
-        setSystemButtonArea(nullptr);
+        q->setSystemButtonArea(nullptr);
+        updateCocoaTitleBar();
 #endif
-        Q_EMIT titleBarChanged(w);
+        Q_EMIT q->titleBarChanged(static_cast<QWidget *>(item));
+    }
+
+    // The macOS updates are queued, so that they run after the destruction finishes.
+    void WidgetWindowAgentPrivate::notifyTitleBarDestroyed(const SystemButtonList &clearedButtons) {
+        Q_Q(WidgetWindowAgent);
+        for (const auto &entry : clearedButtons) {
+            Q_EMIT q->systemButtonChanged(entry.first, nullptr);
+        }
+        Q_EMIT q->titleBarChanged(nullptr);
+#ifdef Q_OS_MAC
+        QMetaObject::invokeMethod(
+            q,
+            [this, q] {
+                q->setSystemButtonArea(nullptr);
+                updateCocoaTitleBar();
+            },
+            Qt::QueuedConnection);
+#endif
     }
 
     /*!
-        Returns the system button of the given type.
+        Returns the system button of the given type, or nullptr for Unknown or an
+        out-of-range type. QuickWindowAgent uses the same rule.
     */
     QWidget *WidgetWindowAgent::systemButton(SystemButton button) const {
         Q_D(const WidgetWindowAgent);
@@ -111,8 +145,20 @@ namespace QWK {
     }
 
     /*!
-        Sets the system button of the given type, the system buttons always receive mouse events so
-        you don't need to call \c setHitTestVisible for them.
+        Sets \a w as the system button of the given type. Passing \c nullptr unsets the system
+        button of this type. A system button receives mouse events on the title bar, so calling
+        \sa setHitTestVisible for \a w is not required.
+
+        While \a w is the system button, it must be a child or descendant of the title bar widget.
+        To move \a w out of the title bar, first call this function with \c nullptr for the same
+        button type. Moving a system button out of the title bar is not supported.
+
+        Unknown and out-of-range types are ignored without emitting systemButtonChanged. Setting
+        an unchanged registration does not emit a signal. QuickWindowAgent follows the same rules,
+        after Qt converts a QML argument to the int type of the enumeration.
+
+        Only the part of the button inside the title bar acts as a system button. The other
+        hit-test rules are listed in WindowAgentBase.
     */
     void WidgetWindowAgent::setSystemButton(SystemButton button, QWidget *w) {
         Q_D(WidgetWindowAgent);
@@ -131,9 +177,17 @@ namespace QWK {
     }
 
     /*!
-        Makes the widget able to receive mouse events on title bar if \a visible is \c true.
-        You're supposed to make sure that the specified widget \a w is a child or descendant
-        of the title bar widget.
+        Makes \a w able to receive mouse events on the title bar if \a visible is \c true.
+        Otherwise, \a w no longer receives them.
+
+        While \a w is hit-test visible, it must be a child or descendant of the title bar widget.
+        To move \a w out of the title bar, you should call this function with \a visible set to
+        \c false first.
+
+        A widget ignored by the hit-test rules of WindowAgentBase, for example a hidden or
+        disabled widget, remains registered, but its area is part of the draggable title bar
+        until the widget can receive mouse events again. A fully transparent widget is not
+        ignored.
     */
     void WidgetWindowAgent::setHitTestVisible(QWidget *w, bool visible) {
         Q_D(WidgetWindowAgent);
@@ -145,7 +199,6 @@ namespace QWK {
     */
     WidgetWindowAgent::WidgetWindowAgent(WidgetWindowAgentPrivate &d, QObject *parent)
         : WindowAgentBase(d, parent) {
-        d.init();
     }
 
     /*!
