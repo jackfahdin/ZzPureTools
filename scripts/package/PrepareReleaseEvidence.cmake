@@ -72,11 +72,11 @@ function(zz_download_manifest_evidence relative_path url)
     set(destination "${output_dir}/${relative_path}")
     get_filename_component(destination_dir "${destination}" DIRECTORY)
     file(MAKE_DIRECTORY "${destination_dir}")
+    set(download_valid FALSE)
     foreach(download_attempt IN ITEMS 1 2 3)
         file(DOWNLOAD
             "${url}"
             "${destination}"
-            EXPECTED_HASH "SHA256=${expected_sha}"
             STATUS download_status
             TIMEOUT 300
             INACTIVITY_TIMEOUT 60
@@ -84,14 +84,19 @@ function(zz_download_manifest_evidence relative_path url)
         list(GET download_status 0 download_code)
         list(GET download_status 1 download_message)
         if(download_code EQUAL 0)
-            break()
+            file(SHA256 "${destination}" actual_sha)
+            if("${actual_sha}" STREQUAL "${expected_sha}")
+                set(download_valid TRUE)
+                break()
+            endif()
+            set(download_message "SHA-256 mismatch")
         endif()
         if(download_attempt LESS 3)
             file(REMOVE "${destination}")
             execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 2)
         endif()
     endforeach()
-    if(NOT download_code EQUAL 0)
+    if(NOT download_valid)
         message(FATAL_ERROR
             "Failed to download ${relative_path}: ${download_message}")
     endif()
