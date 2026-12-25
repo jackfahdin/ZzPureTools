@@ -87,6 +87,7 @@ private Q_SLOTS:
         meter.setPeakDecayRate(100);
         meter.setPeakHoldDuration(220);
         meter.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&meter));
         meter.setLevel(-2);
         meter.setLevel(-40);
         QCOMPARE(meter.displayedLevel(0), -2.0);
