@@ -102,7 +102,7 @@ Ninja 可能在生成安装规则时报告无法修改 RPATH。设置正确的�
 所有平台需要：
 
 - CMake 3.23 或更高版本。
-- Qt 6.8 或更高版本，包含 Core、Gui、Widgets、Svg、Concurrent；测试还需要 Qt Test。
+- Qt 6.9 或更高版本，包含 Core、Gui、Widgets、Svg、Concurrent；测试还需要 Qt Test。
 - 能执行 C++20 `<format>` 和 `<source_location>` 的标准库；协作取消统一使用 ZzCore 的 `ZzStopToken`，避免 Apple libc++ 尚未提供标准停止令牌时破坏跨平台构建。
 - Git 和对应生成器；Ninja preset 需要 Ninja。
 - shared 与 static 必须使用同一平台和同一 ABI 的 Qt 开发包。
@@ -125,7 +125,7 @@ Linux 完整 runner 还需要 Bash、Xvfb、`xdpyinfo`、`taskset`、`sha256sum`
 
 | 变量 | 平台 | 含义 |
 |---|---|---|
-| `QT_ROOT` | Linux | Qt 6.8+ SDK 根目录 |
+| `QT_ROOT` | Linux | Qt 6.9+ SDK 根目录 |
 | `GCC_13` / `GXX_13` | Linux | GCC/G++ 13.1+ 可执行文件 |
 | `GCC_13_TOOLCHAIN_ROOT` | Linux Clang | Clang 使用的 GCC 标准库工具链根 |
 | `CLANG_17` / `CLANGXX_17` | Linux | Clang/Clang++ 17+ 可执行文件 |

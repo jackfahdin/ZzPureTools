@@ -10,7 +10,7 @@
 ## C++ 与 Qt 基线
 
 - 项目只支持 C++20，必须关闭编译器语言扩展，不得为旧编译器增加降低语言标准的兼容分支。
-- Qt 最低版本为 6.8。优先使用 Qt 6.8 以后公开且跨平台的 API，不以 Qt Private API 换取短期便利。
+- Qt 最低版本为 6.9。优先使用 Qt 6.9 以后公开且跨平台的 API，不以 Qt Private API 换取短期便利。
 - 可使用 Concept、ranges、`std::span` 和 `std::source_location`；跨平台任务取消统一使用 `ZzStopSource` 与 `ZzStopToken`，不得在公共接口直接暴露当前 Apple libc++ 尚未实现的 `std::stop_token`。
 - 协程只能进入经过设计的异步边界。开始、挂起、恢复线程、取消、接收者销毁和异常路径必须有测试；不得在 paint、事件分发或简单信号链中只为语法形式引入协程。
 - paint、布局、模型遍历和高频事件属于热路径。热路径禁止不必要的堆分配、字符串查找、临时容器、锁和层层虚调用。
@@ -98,7 +98,7 @@ UI 可以读取展示模型、更新焦点和视觉状态、驱动纯展示动�
 
 ## QWindowKit 与 Qt Private 边界
 
-- `ZzThirdParty/qwindowkit` 是原样 vendored 后端，只有 `ZzWindowKit/src/private` 可以包含 QWK 头或链接 QWindowKit target。
+- `ZzThirdParty/qwindowkit` 是固定来源的 vendored 后端，只允许包含来源清单登记的兼容补丁；只有 `ZzWindowKit/src/private` 可以包含 QWK 头或链接 QWindowKit target。
 - 所有一方代码禁止包含 Qt Private 头。vendored qwindowkit 自身的 Qt Private 使用不得扩散到适配层、公共头或安装接口。
 - `ZzWindowKit` 公共 API 只表达项目自己的强类型能力和结果，不返回 QWK 对象、枚举、字符串命令或平台句柄。
 - qwindowkit 上游升级通过独立依赖维护任务完成；业务或 UI 修改不得顺手改动 vendored 源码。

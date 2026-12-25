@@ -1,7 +1,7 @@
 # ZzPureToolsFrame
 
 [![CI](https://github.com/jackfahdin/ZzPureTools/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/jackfahdin/ZzPureTools/actions/workflows/ci.yml)
-![Qt 6.8+](https://img.shields.io/badge/Qt-6.8%2B-41CD52?logo=qt&logoColor=white)
+![Qt 6.8+](https://img.shields.io/badge/Qt-6.9%2B-41CD52?logo=qt&logoColor=white)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
@@ -78,7 +78,7 @@ UI 组件不直接访问业务服务、数据库或网络客户端；QWindowKit 
 
 ## 🚀 快速开始
 
-需要 CMake 3.23+、Ninja、Qt 6.8+（Core、Gui、Widgets、Svg、Concurrent；测试还需 Test）
+需要 CMake 3.23+、Ninja、Qt 6.9+（Core、Gui、Widgets、Svg、Concurrent；测试还需 Test）
 以及支持 C++20 的工具链。Linux 使用 GCC 13.1+ 或 Clang 17+；Windows 使用
 MSVC x64 或与 Qt kit 匹配的官方 MinGW；macOS 使用 Apple Clang 15+。
 项目仅支持 Qt 6，默认构建共享库。

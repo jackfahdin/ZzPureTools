@@ -98,8 +98,8 @@ Example 直接使用；`ZzFluentTitleBar` 仅展示状态并发出意图，不�
 执行切换后发出，其他窗口的同步不会重复触发保存。仅使用 `ZzFluentTitleBar`
 时，宿主需要自行处理 `themeToggleRequested()` 并通过 `setThemeMode()` 回写状态。
 
-系统按钮通过 `ZzWindowAgent` 注册到 QWindowKit 的 `setSystemButton()`，
-由 QWindowKit 负责标题栏命中与平台窗口集成。按钮控件及内嵌 SVG 外观由
+系统按钮通过 `ZzWindowAgent` 注册到 QWindowKit 2.0 的 `WidgetChrome::setRole()`，
+由 QWindowKit 负责角色默认动作、标题栏命中与平台窗口集成。按钮控件及内嵌 SVG 外观由
 FluentUI 提供，最小化、最大化／还原、关闭命令由框架窗口执行。
 
 ### 控件局部外观示例

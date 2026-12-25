@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "review": {
-    "reviewer": "Codex (technical dependency migration; historical human approvals retained)",
-    "reviewedAt": "2026-12-04T03:51:14Z"
+    "reviewer": "Kimi Code (technical dependency migration; historical human approvals retained)",
+    "reviewedAt": "2026-12-25T03:52:10Z"
   },
   "releaseBlockers": [],
   "evidence": {
     "qwindowkit": {
-      "upstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+      "upstreamCommit": "1f7bba04f24b85a10efa26683f92a1f5067795e1",
       "sourceArchive": {
         "scope": "external",
-        "path": "qwindowkit/qwindowkit-28d474f225fda46e5455e9bc1a4090db3cac0b8a.tar.gz",
-        "sha256": "86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd"
+        "path": "qwindowkit/qwindowkit-1f7bba04f24b85a10efa26683f92a1f5067795e1.tar.gz",
+        "sha256": "241ad95e0f3723e95b042f14c8609ec364ed5609e69fc23ea84cedfabb397652"
       },
       "provenanceReview": {
         "scope": "repository",
         "path": "docs/third-party/reviews/qwindowkit-source-verification.json",
-        "sha256": "f7af967f6dcb85fc82822506e12e23c96d233a8320b978c3a1e03da96a83cddc"
+        "sha256": "d10303e9063d1e6d0f817eb670e53792bad9fb6640361f31d07ee12daec7fcbb"
       },
       "historicalHumanReview": {
         "scope": "repository",
@@ -26,38 +26,38 @@
     },
     "qtRuntimeLicenses": {
       "upstreamProject": "Qt",
-      "upstreamVersion": "6.8.3",
+      "upstreamVersion": "6.12.0",
       "files": {
         "GPL-2.0-only.txt": {
           "scope": "external",
-          "path": "qt-6.8.3/LICENSES/GPL-2.0-only.txt",
+          "path": "qt-6.12.0/LICENSES/GPL-2.0-only.txt",
           "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
         },
         "GPL-3.0-only.txt": {
           "scope": "external",
-          "path": "qt-6.8.3/LICENSES/GPL-3.0-only.txt",
+          "path": "qt-6.12.0/LICENSES/GPL-3.0-only.txt",
           "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
         },
         "LGPL-3.0-only.txt": {
           "scope": "external",
-          "path": "qt-6.8.3/LICENSES/LGPL-3.0-only.txt",
+          "path": "qt-6.12.0/LICENSES/LGPL-3.0-only.txt",
           "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
         },
         "LicenseRef-Qt-Commercial.txt": {
           "scope": "external",
-          "path": "qt-6.8.3/LICENSES/LicenseRef-Qt-Commercial.txt",
+          "path": "qt-6.12.0/LICENSES/LicenseRef-Qt-Commercial.txt",
           "sha256": "9b1f50aae6267f9d5e0ceb6775ee86450262c25ec7c0573e151fe5d3f18a4700"
         },
         "Qt-GPL-exception-1.0.txt": {
           "scope": "external",
-          "path": "qt-6.8.3/LICENSES/Qt-GPL-exception-1.0.txt",
+          "path": "qt-6.12.0/LICENSES/Qt-GPL-exception-1.0.txt",
           "sha256": "40678d338ce53cd93f8b22b281a2ecbcaa3ee65ce60b25ffb0c462b0530846b2"
         }
       }
     },
     "windeployqtDerivedWork": {
       "status": "removed",
-      "removedByUpstreamCommit": "28d474f225fda46e5455e9bc1a4090db3cac0b8a",
+      "removedByUpstreamCommit": "1f7bba04f24b85a10efa26683f92a1f5067795e1",
       "historicalHumanReview": {
         "scope": "repository",
         "path": "docs/third-party/reviews/windeployqt-redistribution-review.json",

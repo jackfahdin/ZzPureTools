@@ -37,7 +37,7 @@ set(required_tokens
     "windows-2022"
     "macos-15"
     "macos-15-intel"
-    "QT_VERSION: '6.8.3'"
+    "QT_VERSION: '6.12.0'"
     "QT_QPA_PLATFORM: offscreen"
     "ppa:ubuntu-toolchain-r/test"
     "Install Linux build and deployment tools\n        timeout-minutes: 15"

@@ -134,14 +134,14 @@ Linux offscreen 的自动结果只能证明上述 Qt 层契约。下一次 Windo
 
 | ID | 状态 | OS/版本 | 工具链/版本 | Qt 版本/根标识 | 架构 | 链接 | Configure/Build/CTest | 交互结果 | 设备/显示器 | 证据路径 | 日期 | 审核人 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `windows-10-msvc-shared` | 未执行 | Windows 10 22H2 | MSVC 19.38+ | Qt 6.8+ / `QT_MSVC_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `windows-10-msvc-static` | 未执行 | Windows 10 22H2 | MSVC 19.38+ | Qt 6.8+ / `QT_MSVC_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
-| `windows-10-mingw-shared` | 未执行 | Windows 10 22H2 | Qt MinGW-w64 GCC 13+ | Qt 6.8+ / `QT_MINGW_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `windows-10-mingw-static` | 未执行 | Windows 10 22H2 | Qt MinGW-w64 GCC 13+ | Qt 6.8+ / `QT_MINGW_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
-| `windows-11-msvc-shared` | 未执行 | Windows 11 | MSVC 19.38+ | Qt 6.8+ / `QT_MSVC_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `windows-11-msvc-static` | 未执行 | Windows 11 | MSVC 19.38+ | Qt 6.8+ / `QT_MSVC_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
-| `windows-11-mingw-shared` | 未执行 | Windows 11 | Qt MinGW-w64 GCC 13+ | Qt 6.8+ / `QT_MINGW_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `windows-11-mingw-static` | 未执行 | Windows 11 | Qt MinGW-w64 GCC 13+ | Qt 6.8+ / `QT_MINGW_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
+| `windows-10-msvc-shared` | 未执行 | Windows 10 22H2 | MSVC 19.38+ | Qt 6.9+ / `QT_MSVC_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `windows-10-msvc-static` | 未执行 | Windows 10 22H2 | MSVC 19.38+ | Qt 6.9+ / `QT_MSVC_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
+| `windows-10-mingw-shared` | 未执行 | Windows 10 22H2 | Qt MinGW-w64 GCC 13+ | Qt 6.9+ / `QT_MINGW_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `windows-10-mingw-static` | 未执行 | Windows 10 22H2 | Qt MinGW-w64 GCC 13+ | Qt 6.9+ / `QT_MINGW_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
+| `windows-11-msvc-shared` | 未执行 | Windows 11 | MSVC 19.38+ | Qt 6.9+ / `QT_MSVC_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `windows-11-msvc-static` | 未执行 | Windows 11 | MSVC 19.38+ | Qt 6.9+ / `QT_MSVC_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
+| `windows-11-mingw-shared` | 未执行 | Windows 11 | Qt MinGW-w64 GCC 13+ | Qt 6.9+ / `QT_MINGW_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `windows-11-mingw-static` | 未执行 | Windows 11 | Qt MinGW-w64 GCC 13+ | Qt 6.9+ / `QT_MINGW_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
 
 Windows 静态结果的证据至少引用 `build/gate-evidence/windows-native.log`；真机结果还要引用 `docs/release/MANUAL_WINDOWS_CHECKLIST_ZH.md` 中对应系统、DPI、显示器和 ABI 的截图或日志。
 
@@ -149,10 +149,10 @@ Windows 静态结果的证据至少引用 `build/gate-evidence/windows-native.lo
 
 | ID | 状态 | OS/版本 | 工具链/版本 | Qt 版本/根标识 | 架构 | 链接 | Configure/Build/CTest | 交互结果 | 设备/显示器 | 证据路径 | 日期 | 审核人 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `macos-13-arm64-shared` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.8+ / `QT_MACOS_ARM64_ROOT` | arm64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `macos-13-arm64-static` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.8+ / `QT_MACOS_ARM64_ROOT` | arm64 | static | 未执行 | 未执行 | - | - | - | - |
-| `macos-13-x86_64-shared` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.8+ / `QT_MACOS_X86_64_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
-| `macos-13-x86_64-static` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.8+ / `QT_MACOS_X86_64_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
+| `macos-13-arm64-shared` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.9+ / `QT_MACOS_ARM64_ROOT` | arm64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `macos-13-arm64-static` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.9+ / `QT_MACOS_ARM64_ROOT` | arm64 | static | 未执行 | 未执行 | - | - | - | - |
+| `macos-13-x86_64-shared` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.9+ / `QT_MACOS_X86_64_ROOT` | x86_64 | shared | 未执行 | 未执行 | - | - | - | - |
+| `macos-13-x86_64-static` | 未执行 | macOS 13.3+ | Apple Clang 15+ | Qt 6.9+ / `QT_MACOS_X86_64_ROOT` | x86_64 | static | 未执行 | 未执行 | - | - | - | - |
 
 macOS 静态结果的证据至少引用 `build/gate-evidence/macos-native.log`，其中 `lipo` 必须证明每个 probe 只有预期架构；真机结果同时引用签署的 macOS 人工清单。
 
@@ -160,11 +160,11 @@ macOS 静态结果的证据至少引用 `build/gate-evidence/macos-native.log`�
 
 | ID | 状态 | OS/版本 | 工具链/版本 | Qt 版本/根标识 | 架构 | 链接 | Configure/Build/CTest | 交互结果 | 设备/显示器 | 证据路径 | 日期 | 审核人 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `linux-x11-kde` | 未执行 | 目标 Linux / X11 KDE | GCC 13.1+ 与 Clang 17+ | Qt 6.8+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
-| `linux-x11-gnome` | 未执行 | 目标 Linux / X11 GNOME | GCC 13.1+ 与 Clang 17+ | Qt 6.8+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
-| `linux-wayland-kde` | 未执行 | 目标 Linux / Wayland KDE | GCC 13.1+ 与 Clang 17+ | Qt 6.8+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
-| `linux-wayland-gnome` | 未执行 | 目标 Linux / Wayland GNOME | GCC 13.1+ 与 Clang 17+ | Qt 6.8+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
-| `linux-qt-fallback` | 未执行 | 目标 Linux / forced Qt context | GCC 13.1+ 与 Clang 17+ | Qt 6.8+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
+| `linux-x11-kde` | 未执行 | 目标 Linux / X11 KDE | GCC 13.1+ 与 Clang 17+ | Qt 6.9+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
+| `linux-x11-gnome` | 未执行 | 目标 Linux / X11 GNOME | GCC 13.1+ 与 Clang 17+ | Qt 6.9+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
+| `linux-wayland-kde` | 未执行 | 目标 Linux / Wayland KDE | GCC 13.1+ 与 Clang 17+ | Qt 6.9+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
+| `linux-wayland-gnome` | 未执行 | 目标 Linux / Wayland GNOME | GCC 13.1+ 与 Clang 17+ | Qt 6.9+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
+| `linux-qt-fallback` | 未执行 | 目标 Linux / forced Qt context | GCC 13.1+ 与 Clang 17+ | Qt 6.9+ / `QT_ROOT` | x86_64 | shared + static | 未执行 | 未执行 | - | - | - | - |
 
 Linux 静态结果的证据至少引用 `build/gate-evidence/linux-native.log`。`local-release-xvfb` 的自动性能记录可作为 runner 证据的一部分，但只有真实 KDE/GNOME 会话、物理或可审计远程显示设备和签署的 Linux 人工清单才能完成对应交互行。
 

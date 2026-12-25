@@ -130,8 +130,9 @@ chrome = std::move(result).value();
 系统按钮由平台处理，仍可显示最小化和缩放，不承诺与自绘按钮数量一致。
 
 系统按钮通过 `ZzWindowAgent::configureChrome()` 交给私有 QWindowKit 后端，最终使用
-QWindowKit 的 `setTitleBar()` / `setSystemButton()` 接口登记命中区域。自绘 SVG/TTF
-视觉由 FluentUI 提供，点击后的 Qt 窗口动作由框架连接，业务无需直接依赖 QWindowKit。
+QWindowKit 2.0 的 `WidgetChrome::setRole()` 登记角色和命中区域。自绘 SVG/TTF 视觉由
+FluentUI 提供，窗口动作由 QWindowKit 的角色默认动作执行，业务无需直接依赖 QWindowKit，
+也不得对同一输入重复连接相同窗口操作。
 
 ## 工作区窗口装配
 

@@ -20,7 +20,7 @@ continuous build 流程。固定下载页为
 和硬编码 `SHA-256`，不得改为可移动的 `@v4`、`@main`、`latest` 或 continuous 下载。
 
 Qt 采用集中升级规则：五个平台都读取 workflow 顶层的 `QT_VERSION`，当前是
-`6.8.3`。升级 Qt 时只修改这一处版本入口，然后同步审查可用 runner/架构、Qt MinGW
+`6.12.0`。升级 Qt 时只修改这一处版本入口，然后同步审查可用 runner/架构、Qt MinGW
 工具链、截图跨 minor 阈值和许可证内容，并重新运行完整五平台工作流。不得分别修改
 job 形成不同 Qt 版本，也不得只凭一个平台通过就更新 Release。
 
