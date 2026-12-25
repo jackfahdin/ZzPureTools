@@ -1,6 +1,8 @@
-// Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
-// Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
-// SPDX-License-Identifier: Apache-2.0
+/*
+ * Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+ * Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
 #include "nativeeventfilter_p.h"
 
@@ -10,71 +12,79 @@
 namespace QWK {
 
     NativeEventFilter::NativeEventFilter() = default;
-
-    NativeEventFilter::~NativeEventFilter() {
-        if (m_nativeDispatcher)
-            m_nativeDispatcher->removeNativeEventFilter(this);
-    }
+    NativeEventFilter::~NativeEventFilter() = default;
 
     NativeEventDispatcher::NativeEventDispatcher() = default;
-
-    NativeEventDispatcher::~NativeEventDispatcher() {
-        m_nativeDispatch.detach(&NativeEventFilter::m_nativeDispatcher);
-    }
+    NativeEventDispatcher::~NativeEventDispatcher() = default;
 
     bool NativeEventDispatcher::nativeDispatch(const QByteArray &eventType, void *message,
-                                               QT_NATIVE_EVENT_RESULT_TYPE *result) {
+                                               qintptr *result) {
         return m_nativeDispatch.dispatch([&eventType, message, result](NativeEventFilter *filter) {
             return filter->nativeEventFilter(eventType, message, result);
         });
     }
 
     void NativeEventDispatcher::installNativeEventFilter(NativeEventFilter *filter) {
-        m_nativeDispatch.install(filter, this, &NativeEventFilter::m_nativeDispatcher);
+        m_nativeDispatch.install(filter);
     }
 
     void NativeEventDispatcher::removeNativeEventFilter(NativeEventFilter *filter) {
-        m_nativeDispatch.remove(filter, &NativeEventFilter::m_nativeDispatcher);
+        m_nativeDispatch.remove(filter);
     }
 
-    // Avoid adding multiple global native event filters to QGuiApplication
-    // in this library.
-    class AppMasterNativeEventFilter : public QAbstractNativeEventFilter,
-                                       public NativeEventDispatcher {
+    // The library installs at most one global native event filter on QGuiApplication.
+    class AppMasterNativeEventFilter final : public QAbstractNativeEventFilter,
+                                             public NativeEventDispatcher {
     public:
-        AppMasterNativeEventFilter() {
-            qApp->installNativeEventFilter(this);
+        static void subscribe(AppNativeEventFilter *filter) {
+            if (!instance)
+                instance = new AppMasterNativeEventFilter();
+            instance->installNativeEventFilter(filter);
         }
 
-        // The base class removes automatically
-        ~AppMasterNativeEventFilter() override = default;
+        static void unsubscribe(AppNativeEventFilter *filter) {
+            instance->removeNativeEventFilter(filter);
+            instance->releaseIfIdle();
+        }
 
+    private:
+        AppMasterNativeEventFilter();
+        ~AppMasterNativeEventFilter() override;
         bool nativeEventFilter(const QByteArray &eventType, void *message,
-                               QT_NATIVE_EVENT_RESULT_TYPE *result) override {
-            return nativeDispatch(eventType, message, result);
-        }
+                               qintptr *result) override;
+        void releaseIfIdle();
 
         static inline AppMasterNativeEventFilter *instance = nullptr;
 
-        friend class AppNativeEventFilter;
+        Q_DISABLE_COPY_MOVE(AppMasterNativeEventFilter)
     };
 
+    AppMasterNativeEventFilter::AppMasterNativeEventFilter() {
+        qApp->installNativeEventFilter(this);
+    }
+
+    // The base class removes the filter automatically.
+    AppMasterNativeEventFilter::~AppMasterNativeEventFilter() = default;
+
+    bool AppMasterNativeEventFilter::nativeEventFilter(const QByteArray &eventType, void *message,
+                                                       qintptr *result) {
+        const bool filtered = nativeDispatch(eventType, message, result);
+        releaseIfIdle();
+        return filtered;
+    }
+
+    void AppMasterNativeEventFilter::releaseIfIdle() {
+        // During dispatch the outermost frame releases the empty master after iteration.
+        if (m_nativeDispatch.isIdleAndEmpty())
+            delete std::exchange(instance, nullptr);
+    }
+
     AppNativeEventFilter::AppNativeEventFilter() {
-        if (!AppMasterNativeEventFilter::instance) {
-            AppMasterNativeEventFilter::instance = new AppMasterNativeEventFilter();
-        }
-        AppMasterNativeEventFilter::instance->installNativeEventFilter(this);
+        AppMasterNativeEventFilter::subscribe(this);
     }
 
     AppNativeEventFilter::~AppNativeEventFilter() {
-        auto master = AppMasterNativeEventFilter::instance;
-        master->removeNativeEventFilter(this);
-        // Never destroy the master from inside its own dispatch, its stack frame is still
-        // alive. It stays registered with an empty filter list instead, and the next
-        // AppNativeEventFilter simply picks it up again.
-        if (master->m_nativeDispatch.isIdleAndEmpty()) {
-            delete std::exchange(AppMasterNativeEventFilter::instance, nullptr);
-        }
+        AppMasterNativeEventFilter::unsubscribe(this);
     }
 
 }

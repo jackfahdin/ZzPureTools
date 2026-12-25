@@ -10,7 +10,8 @@ namespace ZzWindowKit {
  * @brief 描述一次完整的无边框标题栏绑定。
  *
  * 所有指针均为非拥有输入；调用完成后由代理使用 QPointer 跟踪宿主窗口。每次更换
- * titleBar 都必须重新提供全部系统按钮与交互控件。
+ * titleBar 都必须重新提供全部系统按钮与交互控件。系统按钮由窗口后端执行默认动作，
+ * 调用方不得对同一输入重复连接相同的窗口操作。
  */
 struct ZzWindowChromeConfiguration final
 {

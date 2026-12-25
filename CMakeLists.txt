@@ -142,7 +142,7 @@ if(ZZ_RELEASE_BUILD)
         FORCED_BLOCKERS ${ZZ_RELEASE_FORCED_BLOCKERS})
 endif()
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS
+find_package(Qt6 6.9 REQUIRED COMPONENTS
     Core
     Gui
     Widgets
@@ -151,7 +151,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 )
 
 if(ZZ_BUILD_TESTS)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.9 REQUIRED COMPONENTS Test)
 endif()
 
 include(ZzFirstPartyTarget)

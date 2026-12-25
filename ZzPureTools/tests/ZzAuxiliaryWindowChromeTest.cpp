@@ -85,9 +85,14 @@ private Q_SLOTS:
         QCOMPARE(bar->closeButton()->isHidden(), native);
         host.show();
         QVERIFY(host.isVisible());
-        // Exercise the shared close command even when the platform draws native buttons.
-        QVERIFY(QMetaObject::invokeMethod(bar, "closeRequested", Qt::DirectConnection));
-        QVERIFY(!host.isVisible());
+        if (native) {
+            QVERIFY(host.close());
+        } else {
+            const auto center = bar->closeButton()->mapTo(
+                &host, bar->closeButton()->rect().center());
+            QTest::mouseClick(host.windowHandle(), Qt::LeftButton, {}, center);
+            QTRY_VERIFY(!host.isVisible());
+        }
     }
 
     void rejectsOccupiedHostsWithoutReplacingContent()

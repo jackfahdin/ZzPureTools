@@ -91,8 +91,7 @@ ZzAuxiliaryWindowChrome::create(
             bar, &ZzFluentUI::ZzFluentTitleBar::setWindowIcon);
         QObject::connect(theme, &ZzFluentUI::ZzThemeController::snapshotChanged,
             bar, [bar, theme] { bar->setThemeMode(theme->mode()); });
-        QObject::connect(bar, &ZzFluentUI::ZzFluentTitleBar::closeRequested,
-            window, &QWidget::close);
+
         return Result::success(std::move(chrome));
     } catch (const std::exception &exception) {
         return Result::failure(ZzCore::ZzError(

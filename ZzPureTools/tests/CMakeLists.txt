@@ -445,7 +445,7 @@ foreach(scenario IN LISTS multi_window_scenarios)
 endforeach()
 
 add_executable(ZzTranslationLifecycleTest ZzTranslationLifecycleTest.cpp)
-find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)
+find_package(Qt6 6.9 REQUIRED COMPONENTS LinguistTools)
 qt_add_lrelease(ZzTranslationLifecycleTest
     TS_FILES ZzTranslationLifecycleTest_zh_CN.ts
     QM_FILES_OUTPUT_VARIABLE zz_translation_test_qm_files

@@ -268,7 +268,9 @@ private Q_SLOTS:
         QPointer<ZzPureTools::ZzApplicationWindow> first(windows.first);
         QPointer<ZzPureTools::ZzApplicationWindow> second(windows.second);
 
-        secondClose->click();
+        const auto center = secondClose->mapTo(
+            windows.second, secondClose->rect().center());
+        QTest::mouseClick(windows.second->windowHandle(), Qt::LeftButton, {}, center);
 
         QCOMPARE(application.windowCount(), 2);
         QVERIFY(QTest::qWaitFor(

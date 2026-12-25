@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtWidgets/QWidget>
 
@@ -9,7 +10,7 @@
 
 namespace QWK {
 
-class WidgetWindowAgent;
+class WidgetChrome;
 
 } // namespace QWK
 
@@ -18,7 +19,7 @@ namespace ZzWindowKit {
 class ZzSoftwareBackdrop;
 
 /**
- * @brief 使用 QWindowKit WidgetWindowAgent 的私有生产后端。
+ * @brief 使用 QWindowKit WidgetChrome 的私有生产后端。
  */
 class ZzQWindowKitBackend final : public ZzWindowBackend
 {
@@ -44,15 +45,12 @@ private:
     [[nodiscard]] ZzCore::ZzResult<ZzWindowApplyState>
     setSoftwareBackdrop(bool enabled);
 
-    std::unique_ptr<QWK::WidgetWindowAgent> agent_;
+    QPointer<QWK::WidgetChrome> chrome_;
+    QList<QPointer<QWidget>> configuredWidgets_;
     std::unique_ptr<ZzSoftwareBackdrop> softwareBackdrop_;
     QPointer<QWidget> host_;
     ZzWindowCapabilities capabilities_;
     ZzWindowBackdrop backdrop_ = ZzWindowBackdrop::None;
-#if !ZZ_WINDOWKIT_FORCE_QT_CONTEXT \
-    && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
-    ZzWindowColorScheme colorScheme_ = ZzWindowColorScheme::System;
-#endif
 };
 
 } // namespace ZzWindowKit

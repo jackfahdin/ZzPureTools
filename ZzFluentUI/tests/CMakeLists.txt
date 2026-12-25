@@ -708,7 +708,7 @@ add_executable(ZzAnimatedStackedWidgetTest ZzAnimatedStackedWidgetTest.cpp
     ../widgets/src/private/ZzStackTransitionOverlay.cpp)
 target_link_libraries(ZzAnimatedStackedWidgetTest PRIVATE Qt6::Test Qt6::Widgets Zz::FluentUI)
 foreach(zz_stack_optional_module IN ITEMS OpenGLWidgets QuickWidgets MultimediaWidgets)
-    find_package(Qt6 6.8 QUIET OPTIONAL_COMPONENTS ${zz_stack_optional_module})
+    find_package(Qt6 6.9 QUIET OPTIONAL_COMPONENTS ${zz_stack_optional_module})
     if(TARGET Qt6::${zz_stack_optional_module})
         target_link_libraries(ZzAnimatedStackedWidgetTest PRIVATE Qt6::${zz_stack_optional_module})
         target_compile_definitions(ZzAnimatedStackedWidgetTest PRIVATE

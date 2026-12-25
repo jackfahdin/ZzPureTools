@@ -1,14 +1,11 @@
+# Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+# SPDX-License-Identifier: Apache-2.0
+
 # Settings of the HTML documentation, read by the Doxyfile that qwk_add_doxygen_docs generates.
 #
-# Every value is taken unchanged from the Doxyfile of qmsetup, which Doxygen 1.9.8 generated, so
-# that the documentation is the same under every Doxygen version as it was with qmsetup. The
-# comments are removed. The settings that depend on the project and on the build tree are absent,
-# because the generated Doxyfile sets them: PROJECT_NAME, PROJECT_NUMBER, PROJECT_BRIEF,
-# OUTPUT_DIRECTORY, INPUT, USE_MDFILE_AS_MAINPAGE, INCLUDE_PATH, PREDEFINED, GENERATE_TAGFILE,
-# HTML_HEADER, HTML_EXTRA_STYLESHEET and HTML_EXTRA_FILES.
-#
-# DOT_MULTI_TARGETS is obsolete since Doxygen 1.9.8 and causes a warning. It is kept because it is
-# valid for older versions and has no effect while HAVE_DOT is NO.
+# The generated configuration supplies the enabled modules, main page, project metadata,
+# theme and output paths. Paths below are relative to the Doxygen working directory (src/).
+# Restrict reference extraction to public headers and the selected Markdown pages.
 
 DOXYFILE_ENCODING      = UTF-8
 CREATE_SUBDIRS         = NO
@@ -111,7 +108,7 @@ WARNINGS               = YES
 WARN_IF_UNDOCUMENTED   = YES
 WARN_IF_DOC_ERROR      = YES
 WARN_IF_INCOMPLETE_DOC = YES
-WARN_NO_PARAMDOC       = NO
+WARN_NO_PARAMDOC       = YES
 WARN_IF_UNDOC_ENUM_VAL = NO
 WARN_AS_ERROR          = NO
 WARN_FORMAT            = "$file:$line: $text"
@@ -119,65 +116,17 @@ WARN_LINE_FORMAT       = "at line $line of file $file"
 WARN_LOGFILE           =
 INPUT_ENCODING         = UTF-8
 INPUT_FILE_ENCODING    =
-FILE_PATTERNS          = *.c \
-                         *.cc \
-                         *.cxx \
-                         *.cxxm \
-                         *.cpp \
-                         *.cppm \
-                         *.c++ \
-                         *.c++m \
-                         *.java \
-                         *.ii \
-                         *.ixx \
-                         *.ipp \
-                         *.i++ \
-                         *.inl \
-                         *.idl \
-                         *.ddl \
-                         *.odl \
-                         *.h \
-                         *.hh \
-                         *.hxx \
-                         *.hpp \
-                         *.h++ \
-                         *.ixx \
-                         *.l \
-                         *.cs \
-                         *.d \
-                         *.php \
-                         *.php4 \
-                         *.php5 \
-                         *.phtml \
-                         *.inc \
-                         *.m \
-                         *.markdown \
-                         *.md \
-                         *.mm \
-                         *.dox \
-                         *.py \
-                         *.pyw \
-                         *.f90 \
-                         *.f95 \
-                         *.f03 \
-                         *.f08 \
-                         *.f18 \
-                         *.f \
-                         *.for \
-                         *.vhd \
-                         *.vhdl \
-                         *.ucf \
-                         *.qsf \
-                         *.ice
+FILE_PATTERNS          = *.h \
+                         *.md
 RECURSIVE              = YES
 EXCLUDE                =
 EXCLUDE_SYMLINKS       = NO
-EXCLUDE_PATTERNS       =
+EXCLUDE_PATTERNS       = *_p.h
 EXCLUDE_SYMBOLS        =
 EXAMPLE_PATH           =
 EXAMPLE_PATTERNS       = *
 EXAMPLE_RECURSIVE      = NO
-IMAGE_PATH             =
+IMAGE_PATH             = ../docs/images ../docs/images/macos
 INPUT_FILTER           =
 FILTER_PATTERNS        =
 FILTER_SOURCE_FILES    = NO
@@ -192,10 +141,6 @@ REFERENCES_LINK_SOURCE = YES
 SOURCE_TOOLTIPS        = YES
 USE_HTAGS              = NO
 VERBATIM_HEADERS       = YES
-CLANG_ASSISTED_PARSING = NO
-CLANG_ADD_INC_PATHS    = YES
-CLANG_OPTIONS          =
-CLANG_DATABASE_PATH    =
 ALPHABETICAL_INDEX     = YES
 IGNORE_PREFIX          =
 GENERATE_HTML          = YES
@@ -343,7 +288,6 @@ PLANTUML_CFG_FILE      =
 PLANTUML_INCLUDE_PATH  =
 DOT_GRAPH_MAX_NODES    = 50
 MAX_DOT_GRAPH_DEPTH    = 0
-DOT_MULTI_TARGETS      = NO
 GENERATE_LEGEND        = YES
 DOT_CLEANUP            = YES
 MSCGEN_TOOL            =

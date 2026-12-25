@@ -1,49 +1,41 @@
-# TODO
+<!-- Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware) -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 
-## Wayland: system menu coordinates are unverified
+# Outstanding checks
 
-**File:** `src/core/contexts/waylandcontext.cpp`
-**Introduced by:** the Wayland/X11 backend contribution (Wing-summer).
-**Status:** changed from code reading only. No Wayland machine has tested the current implementation.
+## Build and integration
 
-`AbstractWindowContext::showSystemMenu()` receives a global position in Qt device-independent coordinates, both from `QtWindowEventFilter` and from the public `WindowAgentBase::showSystemMenu()`. `xdg_toplevel.show_window_menu` is understood to expect surface-local coordinates; this understanding has not been checked against the protocol XML. The former implementation forwarded the global position unchanged. If the understanding is correct, the former implementation displaced the menu by the window position, and the menu appeared correctly only for a window at the screen origin.
+- Verify the installed MSBuild property sheet in a Visual Studio project with Qt VS Tools.
+- On macOS and Linux, build and install with native qmake, xmake, Meson and the vcpkg overlay. Build independent applications from extracted CPack archives.
+- On Mach-O and ELF, check automatic and explicit QML registration and Widgets host resolution in shared and static consumers with link-time optimization and dead code elimination.
+- On macOS with Apple Clang and Linux with X11 and Wayland, check cross-module private implementation linkage, settings replay and border rendering.
+- On Linux with Qt 6.9, 6.10 and 6.11, check GCC and Qt diagnostics, separate `.debug` files, stripping and the installed `$ORIGIN` RPATH.
 
-The current implementation maps the global position to window-local coordinates with `QWindow::mapFromGlobal()` and removes the Qt high-DPI scale factor with `QHighDpi::toNativeLocalPosition()`. The Wayland buffer scale is not applied, because surface-local coordinates are logical. The content origin equals the surface origin because `QtWindowContext` sets `Qt::FramelessWindowHint`. The implementation returns early if the window handle or the window is absent, because `showSystemMenu()` is public and can be called before the window is created.
+## Continuous integration
 
-The X11 implementation in `x11context.cpp` converts the same global position to root window coordinates by multiplying it with the device pixel ratio, which is the coordinate space of `_GTK_SHOW_WINDOW_MENU`.
+- Verify the [GitHub Actions matrix](../.github/workflows/ci.yml), including Qt installation, test registration, C++20 consumers, packaging and independent integrations. Check the Windows toolchains and border configurations, Arch Linux container dependencies and macOS Xcode and SDK selection.
+- Run the [vcpkg overlay workflow](../.github/workflows/vcpkg.yml) for both Windows triplets.
 
-### To check
+## Windows
 
-1. Confirm against the xdg-shell protocol XML which coordinate space `show_window_menu` expects.
-2. Show the system menu for a window that is not at the screen origin. The error of the former implementation is invisible at the origin.
-3. Repeat with `QT_SCALE_FACTOR` set to a value other than 1, and with a fractional compositor scale.
+- On Windows 10, run the [native suites](../tests/windows/README.md) and check automatic border handler selection, native border colors and dark frame restoration. Check whether `DwmGetWindowAttribute()` can read `DWMWA_USE_IMMERSIVE_DARK_MODE` for `Win32FrameAppearance::reapplyDarkFrame()`.
+- On Windows 10 version 1809, check the system menu in light and dark Qt color schemes with the `AllowDarkModeForApp()` implementation at ordinal 135 of uxtheme.
+- On Windows 11, open and dismiss Snap Layout in both examples with a physical pointer.
+- Before changing the `DefWindowProcW` call for `WM_NCMOUSEMOVE`, verify physical pointer input on the non-client buttons across supported Windows versions.
 
-## Code without offline unit tests
+## Linux
 
-**Directory:** `tests/unit/`
-**Status:** recorded on 2026-12-02 after the unit test coverage extension and updated after the port of the remaining `safe-fixes` commits. The suites run on the offscreen platform and were measured on macOS only.
+- Run the [Linux desktop tests](../tests/linux/README.md). Inspect drawn borders and system menu placement at `WindowIcon` in Widgets and Quick on X11 and Wayland.
+- On X11, check native root coordinates on a secondary screen with `QT_SCALE_FACTOR=2` and behavior without window manager support for `_GTK_SHOW_WINDOW_MENU`.
+- On Wayland, position the window away from the screen origin to distinguish surface-local from global coordinates. Check menu placement with a non-unit `QT_SCALE_FACTOR` and fractional compositor scaling.
 
-The following code has no offline unit test, for the stated reasons:
+## macOS
 
-- `Win32WindowContext`, `windows10borderhandler_p.h`, `widgetwindowagent_win.cpp`, `quickwindowagent_win.cpp` and `styleagent_win.cpp`: the code is compiled only on Windows, and its behavior depends on native window messages and DWM, which the offscreen platform does not provide. The native integration tests in `tests/windows/`, `tests/widgetborder/`, `tests/quickborder/` and `tests/fallbackcursor/` cover this code with real HWNDs. These tests are compiled and run only on Windows, and none of them has been run on Windows after the port to `main`.
-- `Private::readRegistryDword()` in `qwindowkit_windows.cpp` is covered by `tst_windowsregistry`, which is compiled and run only on Windows. The test writes values under a volatile key below `HKEY_CURRENT_USER` and has not been run on the macOS development machine.
-- `CocoaWindowContext` and the platform hook of `styleagent_mac.mm`: the offscreen platform provides no `NSView` for a window handle, and its event dispatcher does not run the Core Foundation run loop that delivers distributed notifications. The dispatch of the StyleAgent registry, which macOS and Windows share, and the system button area observer are covered through `tst_styleagent`, `tst_screenrectcallback` and `tst_quicksystembuttonarea`. The manual acceptance procedures in `tests/manual/` for title bar double-clicks and the removed Cocoa method replacements have not been performed. On macOS, the Widgets and Qt Quick examples were only started on the Cocoa platform for a few seconds without crashes.
-- `X11Context`, `WaylandContext`, `qwindowkit_x11.cpp`, `qwindowkit_wayland.cpp` and `styleagent_linux.cpp`: the code is compiled only on Linux, and neither development machine compiles it.
+- With Qt 6.12.1, verify effect views and background restoration after display or reparenting if `QCocoaWindow::recreateWindowIfNeeded()` retains the `NSView` and replaces its `NSWindow`.
+- Run the [Cocoa button checks](../tests/cocoa/README.md) and inspect both examples during full screen transitions, including visibility, area selection and restoration after area removal.
+- Complete the [window lifecycle](../tests/manual/cocoa-hooks.md) and [physical double-click](../tests/manual/cocoa-doubleclick.md) acceptance matrices.
 
-The resize-edge and cursor branch of `QtWindowContext` is compiled out on macOS. `tst_qtwindowcontext` executes the branch on Windows and Linux, and `tests/fallbackcursor` executes the cursor restoration of both delegates on Windows. On macOS, both tests were verified by temporarily disabling the macOS branch in `qtwindowcontext.cpp` and in the test, and by registering `tests/fallbackcursor` temporarily. `tests/fallbackcursor` contains no Windows API call, but it is registered only on Windows, because its offscreen variant has not been run on Linux.
+## Desktop input and accessibility
 
-## Hit-test cases without handling
-
-**File:** `src/quick/quickitemdelegate.cpp`
-**Status:** recorded on 2026-12-02 after the transformed hit-test fix. Unverified against Qt input delivery.
-
-Hit tests follow the full item transform and the containment mask in Qt Quick, and the rectangles, masks and `Qt::WA_TransparentForMouseEvents` of the widget and all its ancestors in Qt Widgets. Hidden and disabled items are ignored in both modules. The following case is not handled:
-
-- An ancestor with `clip: true` in Qt Quick. Whether Qt Quick input delivery excludes points outside a clipping ancestor has not been verified for the supported Qt versions.
-
-## Documentation install ignores `DESTDIR`
-
-**File:** `cmake/AddDoxygenDocs.cmake`
-**Status:** unchanged behavior, carried over from `qm_setup_doxygen` of qmsetup.
-
-The installation rule of the documentation runs Doxygen with an output directory derived from `CMAKE_INSTALL_PREFIX` alone. `cmake --install` with `DESTDIR` set therefore writes the HTML and the tag file outside the staging directory, while every other installed file is staged. Prefixing the output directory with `$ENV{DESTDIR}` fixes it on Unix. The fix is deferred because the migration from qmsetup keeps the installation behavior unchanged, and because no staged installation with the documentation enabled has been tested.
+- On X11, Wayland and Cocoa, check the release sequence and cursor restoration after a window manager drag. Cover native and emulated drags if a move event arrives without the left button pressed.
+- With a screen reader on each desktop, check keyboard traversal, announcements and actions for title bar buttons in both examples.

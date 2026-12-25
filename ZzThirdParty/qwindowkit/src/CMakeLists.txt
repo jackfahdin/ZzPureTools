@@ -1,27 +1,20 @@
-include("conf.cmake")
+# Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+# SPDX-License-Identifier: Apache-2.0
+
+qt6_standard_project_setup(REQUIRES ${QWINDOWKIT_QT_MINIMUM_VERSION})
 
 set(QWINDOWKIT_ENABLED_TARGETS)
 set(QWINDOWKIT_ENABLED_SUBDIRECTORIES)
+foreach(_module IN LISTS QWK_ENABLED_MODULES)
+    string(TOLOWER "${_module}" _directory)
+    add_subdirectory("${_directory}")
+    qwk_add_initialization(QWK${_module} "${_module}")
+    list(APPEND QWINDOWKIT_ENABLED_TARGETS "QWK${_module}")
+    list(APPEND QWINDOWKIT_ENABLED_SUBDIRECTORIES "${_directory}")
+endforeach()
 
-# Passed to qwk_sync_headers by each module. Empty if nothing is installed, which adds no
-# installation rule for the headers.
-set(QWINDOWKIT_HEADER_INSTALL_DIR)
-
-if(QWINDOWKIT_INSTALL)
-    set(QWINDOWKIT_HEADER_INSTALL_DIR ${QWINDOWKIT_INSTALL_INCLUDE_DIR})
-endif()
-
-# ----------------------------------
-# Main Project
-# ----------------------------------
-add_subdirectory(core)
-
-if(QWINDOWKIT_BUILD_WIDGETS)
-    add_subdirectory(widgets)
-endif()
-
-if(QWINDOWKIT_BUILD_QUICK)
-    add_subdirectory(quick)
+if(QWINDOWKIT_BUILD_DESIGNER_PLUGIN)
+    add_subdirectory(designer)
 endif()
 
 # ----------------------------------
@@ -30,13 +23,7 @@ endif()
 # Shares the directory of the forwarding headers of QWKCore, which qwk_sync_headers never empties.
 set(_config_header ${QWINDOWKIT_BUILD_INCLUDE_DIR}/QWKCore/qwkconfig.h)
 
-qwk_generate_config_header(${_config_header}
-    GUARD QWINDOWKIT_QWKCONFIG_H
-    FEATURES
-        QWINDOWKIT_FORCE_QT_WINDOW_CONTEXT
-        QWINDOWKIT_ENABLE_STYLE_AGENT
-        QWINDOWKIT_ENABLE_WINDOWS_SYSTEM_BORDERS
-)
+qwk_generate_config_header(${_config_header} FEATURES ${QWK_FEATURES})
 
 # ----------------------------------
 # Documentation
@@ -61,14 +48,22 @@ if(QWINDOWKIT_BUILD_DOCUMENTATIONS)
 
     # Q_SIGNALS and Q_SLOTS are defined as themselves, so that Doxygen receives the tokens it
     # recognizes as signal and slot sections instead of their expansion by the Qt headers. The
-    # other macros expand to nothing, because their expansions are member declarations that
-    # Doxygen misreads.
+    # Qt and QML macros expand to nothing, because their expansions are member declarations that
+    # Doxygen misreads. The documents linked from the main page are part of the input, so that
+    # Doxygen resolves the links.
     qwk_add_doxygen_docs(QWindowKit_RunDoxygen
         NAME "QWindowKit"
         DESCRIPTION "${QWINDOWKIT_DESCRIPTION}"
-        MAINPAGE ../README.md
+        MAINPAGE ../docs/doxygen/Reference.md
         OUTPUT_DIR ${QWINDOWKIT_BUILD_DOC_DIR}
-        INPUT ${QWINDOWKIT_ENABLED_SUBDIRECTORIES}
+        INPUT
+            ${QWINDOWKIT_ENABLED_SUBDIRECTORIES}
+            ../docs/UserManual.md
+            ../docs/UserManual.zh-CN.md
+            ../docs/Migration.md
+            ../docs/Migration.zh-CN.md
+            ../CHANGELOG.md
+            ../docs/CHANGELOG.zh-CN.md
         TARGETS ${_doc_targets}
         PREDEFINED
             Q_SIGNALS=Q_SIGNALS
@@ -76,6 +71,7 @@ if(QWINDOWKIT_BUILD_DOCUMENTATIONS)
             Q_OBJECT=
             Q_GADGET=
             Q_DECLARE_TR_FUNCTIONS=
+            "QML_NAMED_ELEMENT(name)="
         TAGFILE "${QWINDOWKIT_DOXYGEN_TAGFILE}"
         ${_install_options}
     )
@@ -85,21 +81,16 @@ endif()
 # Install
 # ----------------------------------
 if(QWINDOWKIT_INSTALL)
-    # qwk_add_library adds the library targets to the export set. The package configuration
-    # uses check_required_components() to report requested components that were not built.
-    qwk_add_install_package_rule(
-        NAME ${QWINDOWKIT_INSTALL_NAME}
-        VERSION ${QWINDOWKIT_VERSION}
-        INSTALL_DIR ${QWINDOWKIT_INSTALL_CMAKE_DIR}
-        CONFIG_TEMPLATE ${QWINDOWKIT_INSTALL_CONFIG_TEMPLATE}
-        NAMESPACE ${QWINDOWKIT_INSTALL_NAMESPACE}::
-        EXPORT ${QWINDOWKIT_EXPORT}
-    )
+    qwk_add_install_package_rule()
 
     install(FILES ${_config_header} DESTINATION ${QWINDOWKIT_INSTALL_INCLUDE_DIR}/QWKCore)
-endif()
 
-if(QWINDOWKIT_INSTALL)
-    # Install shared files
-    include("../share/install.cmake")
+    qwk_add_consumer_metadata(${QWINDOWKIT_ENABLED_TARGETS})
+
+    qwk_add_msbuild_integration(
+        TEMPLATE ../share/msbuild/QWindowKit.props.in
+        BUILD_DIR ${QWINDOWKIT_BUILD_DATA_DIR}/msbuild
+        INSTALL_DIR ${QWINDOWKIT_INSTALL_DATA_DIR}/msbuild
+        TARGETS ${QWINDOWKIT_ENABLED_TARGETS}
+    )
 endif()

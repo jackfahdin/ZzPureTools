@@ -1,11 +1,17 @@
-// Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
-// SPDX-License-Identifier: Apache-2.0
+/*
+ * Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
 #include <QtTest/QTest>
 #include <QWKCore/private/systemwindow_p.h>
 
-class WindowMoveGeometryTest : public QObject {
+class WindowMoveGeometryTest final : public QObject {
     Q_OBJECT
+public:
+    WindowMoveGeometryTest() = default;
+    ~WindowMoveGeometryTest() override;
+
 private Q_SLOTS:
     void reachablePosition_data() {
         QTest::addColumn<QPoint>("position");
@@ -15,7 +21,8 @@ private Q_SLOTS:
         const QRect origin(0, 0, 1000, 800), above(0, -900, 1000, 800);
         const QRect left(-1200, 0, 1000, 800);
         const QPoint grab(100, 20);
-        const auto row = [&](const char *name, QPoint pos, QList<QRect> areas, QPoint expected) {
+        const auto row = [&](const char *name, QPoint pos, const QList<QRect> &areas,
+                             QPoint expected) {
             QTest::newRow(name) << pos << grab << areas << expected;
         };
         row("origin", {100, 100}, {origin}, {100, 100});
@@ -55,7 +62,12 @@ private Q_SLOTS:
         // Releasing again must not keep nudging the window.
         QCOMPARE(QWK::reachableWindowPosition(expected, grab, areas), expected);
     }
+
+private:
+    Q_DISABLE_COPY_MOVE(WindowMoveGeometryTest)
 };
+
+WindowMoveGeometryTest::~WindowMoveGeometryTest() = default;
 
 QTEST_GUILESS_MAIN(WindowMoveGeometryTest)
 #include "tst_windowmovegeometry.moc"

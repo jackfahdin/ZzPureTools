@@ -85,25 +85,6 @@ void ZzWindowKitDemoWindowPrivate::initialize()
     rootLayout->addWidget(content, 1);
     q_ptr->setCentralWidget(centralWidget);
 
-    QObject::connect(
-        minimizeButton,
-        &QPushButton::clicked,
-        q_ptr,
-        &QWidget::showMinimized);
-    QObject::connect(
-        maximizeButton,
-        &QPushButton::clicked,
-        q_ptr,
-        [this] {
-            q_ptr->isMaximized()
-                ? q_ptr->showNormal()
-                : q_ptr->showMaximized();
-        });
-    QObject::connect(
-        closeButton,
-        &QPushButton::clicked,
-        q_ptr,
-        &QWidget::close);
 
     zzRequireSuccess(agent->attach(q_ptr), "attach");
     const ZzWindowKit::ZzWindowChromeConfiguration configuration{

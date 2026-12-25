@@ -1,18 +1,15 @@
-// Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
-// Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
-// SPDX-License-Identifier: Apache-2.0
+/*
+ * Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+ * Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-#ifndef QWKGLOBAL_P_H
-#define QWKGLOBAL_P_H
+#pragma once
 
-//
-//  W A R N I N G !!!
-//  -----------------
-//
-// This file is not part of the QWindowKit API. It is used purely as an
-// implementation detail. This header file may change from version to
-// version without notice, or may even be removed.
-//
+/*
+ * Private header of QWindowKit. The header is not part of the QWindowKit API and can change or
+ * be removed in any version without notice.
+ */
 
 #include <QtCore/QObject>
 #include <QtCore/QLoggingCategory>
@@ -20,48 +17,64 @@
 
 #include <QWKCore/qwkglobal.h>
 
+/**
+ * @brief Logging category @c qwindowkit, which reports rejected settings and native failures.
+ */
 QWK_CORE_EXPORT Q_DECLARE_LOGGING_CATEGORY(qWindowKitLog)
 
-#define QWK_INFO     qCInfo(qWindowKitLog)
-#define QWK_DEBUG    qCDebug(qWindowKitLog)
-#define QWK_WARNING  qCWarning(qWindowKitLog)
-#define QWK_CRITICAL qCCritical(qWindowKitLog)
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-#  define QWK_FATAL qCFatal(qWindowKitLog)
-#endif
+#define QWK_DEBUG   qCDebug(qWindowKitLog)
+#define QWK_WARNING qCWarning(qWindowKitLog)
 
+/**
+ * @brief Packs four 8-bit channels into the 0xAARRGGBB layout of @c QRgb.
+ */
 #define MAKE_RGBA_COLOR(r, g, b, a)                                                                \
-    ((quint32) (((a) &0xFF) << 24) | (((r) &0xFF) << 16) | (((g) &0xFF) << 8) | ((b) &0xFF))
+    ((quint32) (((a) & 0xFF) << 24) | (((r) & 0xFF) << 16) | (((g) & 0xFF) << 8) | ((b) & 0xFF))
 
-#if defined(Q_CC_MSVC)
-#  define QWK_USED
-#else
-#  define QWK_USED     __attribute__((used))
-#endif
+    namespace QWK {
 
-namespace QWK {
-
-    inline QPoint getMouseEventScenePos(const QMouseEvent *event) {
-        Q_ASSERT(event);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        return event->scenePosition().toPoint();
-#else
-        return event->windowPos().toPoint();
-#endif
+    /** @brief Returns whether a client mouse event participates in caption input. */
+    [[nodiscard]] inline constexpr bool isWindowMouseEvent(QEvent::Type type) {
+        return type >= QEvent::MouseButtonPress && type <= QEvent::MouseMove;
     }
 
-    inline QPoint getMouseEventGlobalPos(const QMouseEvent *event) {
-        Q_ASSERT(event);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        return event->globalPosition().toPoint();
-#else
-        return event->screenPos().toPoint();
-#endif
+    /** @brief Returns the nearer resize edge on an axis, or zero outside both strips. */
+    template <typename Edge>
+    [[nodiscard]] constexpr Edge resizeEdge(int position, int extent, int thickness, Edge first,
+                                            Edge last) {
+        // Opposite strips can overlap. The leading edge wins a tie.
+        const qint64 opposite = qint64(extent) - 1 - position;
+        if (position <= opposite)
+            return position < thickness ? first : Edge{};
+        return opposite < thickness ? last : Edge{};
     }
 
-    // Be careful when apply this function to a widget
-    QWK_CORE_EXPORT bool forwardObjectEventFilters(QObject *currentFilter, QObject *receiver,
-                                                   QEvent *event);
+    /**
+     * @brief Returns the position of a mouse event in the coordinates of its window, rounded to
+     *        integers.
+     */
+    [[nodiscard]] inline QPoint mouseEventScenePos(const QMouseEvent &event) {
+        return event.scenePosition().toPoint();
+    }
+
+    /**
+     * @brief Returns the global position of a mouse event, rounded to integers.
+     */
+    [[nodiscard]] inline QPoint mouseEventGlobalPos(const QMouseEvent &event) {
+        return event.globalPosition().toPoint();
+    }
+
+    /**
+     * @brief Passes an event to the event filters of a receiver that follow a given filter.
+     *
+     * The function reproduces the filter loop of @c QCoreApplication, so that a filter can let the
+     * remaining filters and the receiver process an event before the filter acts on the result.
+     *
+     * @param currentFilter The filter whose successors receive the event.
+     * @param receiver The object that the filters are installed on.
+     * @param event The event.
+     * @return @c true if one of the following filters filters the event, and @c false otherwise.
+     */
+    QWK_CORE_EXPORT bool forwardObjectEventFilters(QObject * currentFilter, QObject * receiver,
+                                                   QEvent * event);
 }
-
-#endif // QWKGLOBAL_P_H

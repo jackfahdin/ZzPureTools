@@ -105,7 +105,12 @@ function(zz_install_package)
         endforeach()
 
         if(WIN32)
-            set(ZZ_QWK_PLATFORM_LIBRARIES "uxtheme;advapi32")
+            get_target_property(zz_qwk_system_libs QWKCore QWK_STATIC_SYSTEM_LIBS)
+            if(NOT zz_qwk_system_libs)
+                message(FATAL_ERROR
+                    "static package requires the QWindowKit Windows system libraries")
+            endif()
+            set(ZZ_QWK_PLATFORM_LIBRARIES "${zz_qwk_system_libs};uxtheme")
         elseif(APPLE)
             set(ZZ_QWK_PLATFORM_LIBRARIES
                 "-framework Foundation;-framework Cocoa;-framework AppKit"

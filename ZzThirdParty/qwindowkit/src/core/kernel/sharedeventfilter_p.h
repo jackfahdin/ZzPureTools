@@ -1,18 +1,18 @@
-// Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
-// Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
-// SPDX-License-Identifier: Apache-2.0
+/*
+ * Copyright (C) 2023-present Stdware Collections (https://www.github.com/stdware)
+ * Copyright (C) 2021-2023 wangwenx190 (Yuhang Zhao)
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-#ifndef SHAREDEVENTFILTER_P_H
-#define SHAREDEVENTFILTER_P_H
+#pragma once
 
-//
-//  W A R N I N G !!!
-//  -----------------
-//
-// This file is not part of the QWindowKit API. It is used purely as an
-// implementation detail. This header file may change from version to
-// version without notice, or may even be removed.
-//
+/*
+ * Private header of QWindowKit. The header is not part of the QWindowKit API and can change or
+ * be removed in any version without notice.
+ */
+
+#include <QtCore/QEvent>
+#include <QtCore/QObject>
 
 #include <QWKCore/qwkglobal.h>
 #include <QWKCore/private/eventdispatch_p.h>
@@ -25,38 +25,25 @@ namespace QWK {
     public:
         SharedEventDispatcher();
         virtual ~SharedEventDispatcher();
-
-    public:
-        virtual bool sharedDispatch(QObject *obj, QEvent *event);
-
-    public:
+        bool sharedDispatch(QObject *obj, QEvent *event);
         void installSharedEventFilter(SharedEventFilter *filter);
         void removeSharedEventFilter(SharedEventFilter *filter);
 
     protected:
         Private::EventDispatchState<SharedEventFilter> m_sharedDispatch;
 
-        friend class SharedEventFilter;
-
-        Q_DISABLE_COPY(SharedEventDispatcher)
+        Q_DISABLE_COPY_MOVE(SharedEventDispatcher)
     };
 
-    class QWK_CORE_EXPORT SharedEventFilter {
+    class QWK_CORE_EXPORT SharedEventFilter
+        : public Private::EventDispatchState<SharedEventFilter>::Registration {
     public:
         SharedEventFilter();
         virtual ~SharedEventFilter();
-
-    public:
         virtual bool sharedEventFilter(QObject *obj, QEvent *event) = 0;
 
-    protected:
-        SharedEventDispatcher *m_sharedDispatcher = nullptr;
-
-        friend class SharedEventDispatcher;
-
-        Q_DISABLE_COPY(SharedEventFilter)
+    private:
+        Q_DISABLE_COPY_MOVE(SharedEventFilter)
     };
 
 }
-
-#endif // SHAREDEVENTFILTER_P_H

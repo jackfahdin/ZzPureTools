@@ -5,6 +5,8 @@
 #include <QtCore/QEvent>
 #include <QtCore/QPointer>
 #include <QtCore/QSettings>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QWindow>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 #include <ZzFluentUI/ZzFluentTitleBar.h>
@@ -86,7 +88,16 @@ int zzRunStarterSmoke(ZzPureTools::ZzPureApplication &application, QSettings &se
     if (!zzRequire(bar && bar->title() == QStringLiteral("About My Application"), "auxiliary title")) {
         return EXIT_FAILURE;
     }
-    QMetaObject::invokeMethod(bar, "closeRequested", Qt::DirectConnection);
+    auto *closeButton = bar->closeButton();
+    const auto center = closeButton->mapTo(auxiliary, closeButton->rect().center());
+    const auto global = auxiliary->windowHandle()->mapToGlobal(center);
+    QMouseEvent press(QEvent::MouseButtonPress, center, global,
+        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(auxiliary->windowHandle(), &press);
+    QMouseEvent release(QEvent::MouseButtonRelease, center, global,
+        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(auxiliary->windowHandle(), &release);
+    QCoreApplication::processEvents();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     if (!zzRequire(auxiliary.isNull() && application.windowCount() == 2, "auxiliary closes independently")) {
         return EXIT_FAILURE;

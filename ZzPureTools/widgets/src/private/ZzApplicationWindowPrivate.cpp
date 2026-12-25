@@ -231,27 +231,6 @@ ZzCore::ZzResult<void> ZzApplicationWindowPrivate::initialize(
         return chromeResult;
     }
 
-    QObject::connect(
-        titleBar,
-        &ZzFluentUI::ZzFluentTitleBar::minimizeRequested,
-        q_ptr,
-        &QWidget::showMinimized);
-    QObject::connect(
-        titleBar,
-        &ZzFluentUI::ZzFluentTitleBar::maximizeRestoreRequested,
-        q_ptr,
-        [this] {
-            if (q_ptr->isMaximized()) {
-                q_ptr->showNormal();
-            } else {
-                q_ptr->showMaximized();
-            }
-        });
-    QObject::connect(
-        titleBar,
-        &ZzFluentUI::ZzFluentTitleBar::closeRequested,
-        q_ptr,
-        &QWidget::close);
 
     QObject::connect(
         titleBar,

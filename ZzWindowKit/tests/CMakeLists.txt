@@ -100,3 +100,20 @@ if(APPLE AND NOT ZZ_WINDOWKIT_FORCE_QT_CONTEXT)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
 endif()
+
+add_executable(ZzWindowKitChromeIntegrationTest
+    ZzWindowKitChromeIntegrationTest.cpp
+)
+target_link_libraries(ZzWindowKitChromeIntegrationTest PRIVATE
+    Qt6::Test
+    Qt6::Widgets
+    Zz::WindowKit
+)
+set_target_properties(ZzWindowKitChromeIntegrationTest PROPERTIES AUTOMOC ON)
+zz_enable_project_warnings(ZzWindowKitChromeIntegrationTest)
+zz_enable_sanitizers(ZzWindowKitChromeIntegrationTest)
+add_test(NAME windowkit.chrome-integration COMMAND ZzWindowKitChromeIntegrationTest)
+set_tests_properties(windowkit.chrome-integration PROPERTIES
+    LABELS "platform;windowkit"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)

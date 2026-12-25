@@ -33,7 +33,8 @@
 #  include <xcb/xcb.h>
 #endif
 
-#include <QWKWidgets/widgetwindowagent.h>
+#include <QWKCore/windowchrome.h>
+#include <QWKWidgets/widgetchrome.h>
 
 #include <ZzCore/ZzError.h>
 #include <ZzCore/ZzErrorCode.h>
@@ -252,29 +253,27 @@ private:
         || (version.majorVersion() == 10 && version.microVersion() >= 22000);
 }
 
-[[nodiscard]] bool zzIsWindows1122H2OrGreater()
-{
-    const auto version = QOperatingSystemVersion::current();
-    return version.majorVersion() > 10
-        || (version.majorVersion() == 10 && version.microVersion() >= 22621);
-}
+#endif
 
-[[nodiscard]] bool zzWindowsSupportsBackdrop(ZzWindowBackdrop backdrop)
+#if !ZZ_WINDOWKIT_FORCE_QT_CONTEXT \
+    && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
+[[nodiscard]] QWK::WindowChrome::Effect zzToQwkEffect(
+    ZzWindowBackdrop backdrop)
 {
     switch (backdrop) {
     case ZzWindowBackdrop::None:
-        return true;
-    case ZzWindowBackdrop::Blur:
-        return zzIsWindows10OrGreater();
-    case ZzWindowBackdrop::Acrylic:
-    case ZzWindowBackdrop::Mica:
-        return zzIsWindows11OrGreater();
-    case ZzWindowBackdrop::MicaAlt:
-        return zzIsWindows1122H2OrGreater();
     case ZzWindowBackdrop::Automatic:
-        return zzIsWindows10OrGreater();
+        return QWK::WindowChrome::NoEffect;
+    case ZzWindowBackdrop::Blur:
+        return QWK::WindowChrome::Blur;
+    case ZzWindowBackdrop::Acrylic:
+        return QWK::WindowChrome::Acrylic;
+    case ZzWindowBackdrop::Mica:
+        return QWK::WindowChrome::Mica;
+    case ZzWindowBackdrop::MicaAlt:
+        return QWK::WindowChrome::MicaAlt;
     }
-    return false;
+    return QWK::WindowChrome::NoEffect;
 }
 #endif
 
@@ -290,11 +289,13 @@ ZzQWindowKitBackend::ZzQWindowKitBackend()
 ZzQWindowKitBackend::~ZzQWindowKitBackend()
 {
 #if defined(ZZ_WINDOWKIT_DIAGNOSTICS)
-    if (agent_ != nullptr) {
+    if (chrome_ != nullptr) {
         Internal::ZzWindowKitDiagnostics::agentDetached();
     }
 #endif
-    agent_.reset();
+    delete chrome_.data();
+    chrome_.clear();
+    configuredWidgets_.clear();
     host_.clear();
 #if defined(ZZ_WINDOWKIT_DIAGNOSTICS)
     Internal::ZzWindowKitDiagnostics::backendDestroyed();
@@ -303,7 +304,7 @@ ZzQWindowKitBackend::~ZzQWindowKitBackend()
 
 ZzCore::ZzResult<void> ZzQWindowKitBackend::attach(QWidget *window)
 {
-    if (agent_ != nullptr) {
+    if (chrome_ != nullptr) {
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is already attached"));
@@ -326,17 +327,27 @@ ZzCore::ZzResult<void> ZzQWindowKitBackend::attach(QWidget *window)
     }
 #endif
 
-    auto agent = std::make_unique<QWK::WidgetWindowAgent>(nullptr);
-    if (!agent->setup(window)) {
+    if (QWK::WidgetChrome::find(window) != nullptr) {
+        return zzBackendFailure<void>(
+            ZzCore::ZzErrorCode::InvalidState,
+            QStringLiteral("QWindowKit host already has a window chrome"));
+    }
+
+    QPointer<QWK::WidgetChrome> chrome = QWK::WidgetChrome::of(window);
+    if (chrome.isNull()) {
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::Backend,
             QStringLiteral("QWindowKit failed to attach the host window"));
     }
 
     host_ = window;
-    agent_ = std::move(agent);
+    chrome_ = chrome;
     softwareBackdrop_ = std::make_unique<ZzSoftwareBackdrop>();
     if (!softwareBackdrop_->attach(window)) {
+        delete chrome_.data();
+        chrome_.clear();
+        host_.clear();
+        softwareBackdrop_.reset();
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::Backend,
             QStringLiteral(
@@ -348,30 +359,33 @@ ZzCore::ZzResult<void> ZzQWindowKitBackend::attach(QWidget *window)
 
 #if ZZ_WINDOWKIT_FORCE_QT_CONTEXT
     capabilities_ = {};
-#elif defined(Q_OS_WIN)
-    if (zzIsWindows10OrGreater()) {
-        capabilities_ = ZzWindowCapability::SystemMenu
-            | ZzWindowCapability::Blur;
-        if (zzIsWindows11OrGreater()) {
-            capabilities_ |= ZzWindowCapability::Acrylic;
-            capabilities_ |= ZzWindowCapability::Mica;
-            capabilities_ |= ZzWindowCapability::SnapLayout;
-            if (zzIsWindows1122H2OrGreater()) {
-                capabilities_ |= ZzWindowCapability::MicaAlt;
-            }
-        }
-    }
-#elif defined(Q_OS_MACOS)
-    capabilities_ = ZzWindowCapability::Blur
-        | ZzWindowCapability::NativeSystemButtons;
-#elif defined(Q_OS_LINUX)
-    const auto platformName = QGuiApplication::platformName();
-    if (platformName == QStringLiteral("xcb")
-        || platformName.startsWith(QStringLiteral("wayland"))) {
-        capabilities_ = ZzWindowCapability::SystemMenu;
-    }
 #else
     capabilities_ = {};
+    if (QWK::WindowChrome::isFeatureSupported(
+            QWK::WindowChrome::SystemMenu)) {
+        capabilities_ |= ZzWindowCapability::SystemMenu;
+    }
+    if (QWK::WindowChrome::isFeatureSupported(
+            QWK::WindowChrome::NativeButtons)) {
+        capabilities_ |= ZzWindowCapability::NativeSystemButtons;
+    }
+    if (QWK::WindowChrome::isEffectSupported(QWK::WindowChrome::Blur)) {
+        capabilities_ |= ZzWindowCapability::Blur;
+    }
+    if (QWK::WindowChrome::isEffectSupported(QWK::WindowChrome::Acrylic)) {
+        capabilities_ |= ZzWindowCapability::Acrylic;
+    }
+    if (QWK::WindowChrome::isEffectSupported(QWK::WindowChrome::Mica)) {
+        capabilities_ |= ZzWindowCapability::Mica;
+    }
+    if (QWK::WindowChrome::isEffectSupported(QWK::WindowChrome::MicaAlt)) {
+        capabilities_ |= ZzWindowCapability::MicaAlt;
+    }
+#if defined(Q_OS_WIN)
+    if (zzIsWindows11OrGreater()) {
+        capabilities_ |= ZzWindowCapability::SnapLayout;
+    }
+#endif
 #endif
 
     return ZzCore::ZzResult<void>::success();
@@ -380,23 +394,33 @@ ZzCore::ZzResult<void> ZzQWindowKitBackend::attach(QWidget *window)
 ZzCore::ZzResult<void> ZzQWindowKitBackend::configureChrome(
     const ZzWindowChromeConfiguration &configuration)
 {
-    if (agent_ == nullptr) {
+    if (chrome_ == nullptr) {
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is not attached"));
     }
 
-    agent_->setTitleBar(configuration.titleBar);
-    agent_->setSystemButton(
-        QWK::WindowAgentBase::WindowIcon, configuration.windowIcon);
-    agent_->setSystemButton(
-        QWK::WindowAgentBase::Minimize, configuration.minimizeButton);
-    agent_->setSystemButton(
-        QWK::WindowAgentBase::Maximize, configuration.maximizeButton);
-    agent_->setSystemButton(
-        QWK::WindowAgentBase::Close, configuration.closeButton);
+    for (const auto &widget : std::as_const(configuredWidgets_)) {
+        if (!widget.isNull()) {
+            QWK::WidgetChrome::resetRole(widget.data());
+        }
+    }
+    configuredWidgets_.clear();
+
+    const auto setRole = [this](QWidget *widget, QWK::WindowChrome::Role role) {
+        if (widget == nullptr) {
+            return;
+        }
+        QWK::WidgetChrome::setRole(widget, role);
+        configuredWidgets_.append(QPointer<QWidget>(widget));
+    };
+    setRole(configuration.titleBar, QWK::WindowChrome::Caption);
+    setRole(configuration.windowIcon, QWK::WindowChrome::WindowIcon);
+    setRole(configuration.minimizeButton, QWK::WindowChrome::Minimize);
+    setRole(configuration.maximizeButton, QWK::WindowChrome::Maximize);
+    setRole(configuration.closeButton, QWK::WindowChrome::Close);
     for (auto *widget : configuration.interactiveWidgets) {
-        agent_->setHitTestVisible(widget, true);
+        setRole(widget, QWK::WindowChrome::Interactive);
     }
     return ZzCore::ZzResult<void>::success();
 }
@@ -409,7 +433,7 @@ ZzWindowCapabilities ZzQWindowKitBackend::capabilities() const noexcept
 ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setBackdrop(
     ZzWindowBackdrop backdrop)
 {
-    if (agent_ == nullptr || host_.isNull()) {
+    if (chrome_ == nullptr || host_.isNull()) {
         return zzBackendFailure<ZzWindowApplyState>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is not attached"));
@@ -439,72 +463,24 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setBackdrop(
             resolvedBackdrop = ZzWindowBackdrop::Blur;
         }
     }
-    if (!zzWindowsSupportsBackdrop(resolvedBackdrop)
-        || resolvedBackdrop == ZzWindowBackdrop::Automatic) {
+    if (resolvedBackdrop == ZzWindowBackdrop::Automatic) {
+        backdrop_ = ZzWindowBackdrop::Automatic;
+        return setSoftwareBackdrop(true);
+    }
+
+    const auto effect = zzToQwkEffect(resolvedBackdrop);
+    if (!QWK::WindowChrome::isEffectSupported(effect)) {
         if (automatic) {
             backdrop_ = ZzWindowBackdrop::Automatic;
             return setSoftwareBackdrop(true);
         }
         return zzUnsupportedApplyState();
     }
-
-    const auto micaDisabled = agent_->setWindowAttribute(
-        QStringLiteral("mica"), false);
-    const auto micaAltDisabled = agent_->setWindowAttribute(
-        QStringLiteral("mica-alt"), false);
-    const auto acrylicDisabled = agent_->setWindowAttribute(
-        QStringLiteral("acrylic-material"), false);
-    const auto blurDisabled = agent_->setWindowAttribute(
-        QStringLiteral("dwm-blur"), false);
-
-    bool previousDisabled = true;
-    switch (backdrop_) {
-    case ZzWindowBackdrop::Mica:
-        previousDisabled = micaDisabled;
-        break;
-    case ZzWindowBackdrop::MicaAlt:
-        previousDisabled = micaAltDisabled;
-        break;
-    case ZzWindowBackdrop::Acrylic:
-        previousDisabled = acrylicDisabled;
-        break;
-    case ZzWindowBackdrop::Blur:
-        previousDisabled = blurDisabled;
-        break;
-    case ZzWindowBackdrop::None:
-    case ZzWindowBackdrop::Automatic:
-        break;
-    }
-
-    bool requestedEnabled = true;
-    switch (resolvedBackdrop) {
-    case ZzWindowBackdrop::Mica:
-        requestedEnabled = agent_->setWindowAttribute(
-            QStringLiteral("mica"), true);
-        break;
-    case ZzWindowBackdrop::MicaAlt:
-        requestedEnabled = agent_->setWindowAttribute(
-            QStringLiteral("mica-alt"), true);
-        break;
-    case ZzWindowBackdrop::Acrylic:
-        requestedEnabled = agent_->setWindowAttribute(
-            QStringLiteral("acrylic-material"), true);
-        break;
-    case ZzWindowBackdrop::Blur:
-        requestedEnabled = agent_->setWindowAttribute(
-            QStringLiteral("dwm-blur"), true);
-        break;
-    case ZzWindowBackdrop::None:
-    case ZzWindowBackdrop::Automatic:
-        break;
-    }
-    if (!previousDisabled || !requestedEnabled) {
+    chrome_->setEffect(effect);
+    if (hasNativeHandle() && chrome_->activeEffect() != effect) {
         if (automatic) {
             backdrop_ = ZzWindowBackdrop::Automatic;
-            const auto software = setSoftwareBackdrop(true);
-            if (software) {
-                return software;
-            }
+            return setSoftwareBackdrop(true);
         }
         return zzBackendFailure<ZzWindowApplyState>(
             ZzCore::ZzErrorCode::Backend,
@@ -515,39 +491,29 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setBackdrop(
     if (!software) {
         return software;
     }
-    backdrop_ = resolvedBackdrop;
+    backdrop_ = automatic ? ZzWindowBackdrop::Automatic : resolvedBackdrop;
     return ZzCore::ZzResult<ZzWindowApplyState>::success(
         hasNativeHandle()
             ? ZzWindowApplyState::Applied
             : ZzWindowApplyState::Deferred);
 #elif defined(Q_OS_MACOS)
     const auto automatic = backdrop == ZzWindowBackdrop::Automatic;
-    auto resolvedBackdrop = backdrop;
-    if (resolvedBackdrop == ZzWindowBackdrop::Automatic) {
-        resolvedBackdrop = ZzWindowBackdrop::Blur;
-    }
-    if (resolvedBackdrop != ZzWindowBackdrop::None
-        && resolvedBackdrop != ZzWindowBackdrop::Blur) {
+    const auto resolvedBackdrop = automatic
+        ? ZzWindowBackdrop::Blur
+        : backdrop;
+    const auto effect = zzToQwkEffect(resolvedBackdrop);
+    if (!QWK::WindowChrome::isEffectSupported(effect)) {
         if (automatic) {
             backdrop_ = ZzWindowBackdrop::Automatic;
             return setSoftwareBackdrop(true);
         }
         return zzUnsupportedApplyState();
     }
-
-    const auto attribute = resolvedBackdrop == ZzWindowBackdrop::None
-        ? QStringLiteral("none")
-        : (zzUsesDarkColors(colorScheme_)
-               ? QStringLiteral("dark")
-               : QStringLiteral("light"));
-    if (!agent_->setWindowAttribute(
-            QStringLiteral("blur-effect"), attribute)) {
+    chrome_->setEffect(effect);
+    if (hasNativeHandle() && chrome_->activeEffect() != effect) {
         if (automatic) {
             backdrop_ = ZzWindowBackdrop::Automatic;
-            const auto software = setSoftwareBackdrop(true);
-            if (software) {
-                return software;
-            }
+            return setSoftwareBackdrop(true);
         }
         return zzBackendFailure<ZzWindowApplyState>(
             ZzCore::ZzErrorCode::Backend,
@@ -557,7 +523,7 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setBackdrop(
     if (!software) {
         return software;
     }
-    backdrop_ = resolvedBackdrop;
+    backdrop_ = automatic ? ZzWindowBackdrop::Automatic : resolvedBackdrop;
     return ZzCore::ZzResult<ZzWindowApplyState>::success(
         hasNativeHandle()
             ? ZzWindowApplyState::Applied
@@ -586,7 +552,7 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setBackdrop(
 ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setColorScheme(
     ZzWindowColorScheme colorScheme)
 {
-    if (agent_ == nullptr || host_.isNull()) {
+    if (chrome_ == nullptr || host_.isNull()) {
         return zzBackendFailure<ZzWindowApplyState>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is not attached"));
@@ -595,35 +561,20 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setColorScheme(
 #if ZZ_WINDOWKIT_FORCE_QT_CONTEXT
     Q_UNUSED(colorScheme);
     return zzUnsupportedApplyState();
-#elif defined(Q_OS_WIN)
+#elif defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+#if defined(Q_OS_WIN)
     if (!zzIsWindows10OrGreater()) {
         return zzUnsupportedApplyState();
     }
-    if (!agent_->setWindowAttribute(
-            QStringLiteral("dark-mode"), zzUsesDarkColors(colorScheme))) {
-        return zzBackendFailure<ZzWindowApplyState>(
-            ZzCore::ZzErrorCode::Backend,
-            QStringLiteral("QWindowKit failed to update the color scheme"));
+#endif
+    if (colorScheme == ZzWindowColorScheme::System) {
+        QGuiApplication::styleHints()->unsetColorScheme();
+    } else {
+        QGuiApplication::styleHints()->setColorScheme(
+            zzUsesDarkColors(colorScheme)
+                ? Qt::ColorScheme::Dark
+                : Qt::ColorScheme::Light);
     }
-    colorScheme_ = colorScheme;
-    return ZzCore::ZzResult<ZzWindowApplyState>::success(
-        hasNativeHandle()
-            ? ZzWindowApplyState::Applied
-            : ZzWindowApplyState::Deferred);
-#elif defined(Q_OS_MACOS)
-    if (backdrop_ != ZzWindowBackdrop::Blur) {
-        return zzUnsupportedApplyState();
-    }
-    const auto attribute = zzUsesDarkColors(colorScheme)
-        ? QStringLiteral("dark")
-        : QStringLiteral("light");
-    if (!agent_->setWindowAttribute(
-            QStringLiteral("blur-effect"), attribute)) {
-        return zzBackendFailure<ZzWindowApplyState>(
-            ZzCore::ZzErrorCode::Backend,
-            QStringLiteral("QWindowKit failed to update the color scheme"));
-    }
-    colorScheme_ = colorScheme;
     return ZzCore::ZzResult<ZzWindowApplyState>::success(
         hasNativeHandle()
             ? ZzWindowApplyState::Applied
@@ -637,7 +588,7 @@ ZzCore::ZzResult<ZzWindowApplyState> ZzQWindowKitBackend::setColorScheme(
 ZzCore::ZzResult<void> ZzQWindowKitBackend::setAlwaysOnTop(
     bool alwaysOnTop)
 {
-    if (agent_ == nullptr || host_.isNull()) {
+    if (chrome_ == nullptr || host_.isNull()) {
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is not attached"));
@@ -695,7 +646,7 @@ ZzCore::ZzResult<void> ZzQWindowKitBackend::setAlwaysOnTop(
 ZzCore::ZzResult<void> ZzQWindowKitBackend::showSystemMenu(
     const QPoint &globalPosition)
 {
-    if (agent_ == nullptr || host_.isNull()) {
+    if (chrome_ == nullptr || host_.isNull()) {
         return zzBackendFailure<void>(
             ZzCore::ZzErrorCode::InvalidState,
             QStringLiteral("QWindowKit backend is not attached"));
@@ -707,7 +658,13 @@ ZzCore::ZzResult<void> ZzQWindowKitBackend::showSystemMenu(
         ZzCore::ZzErrorCode::Unsupported,
         QStringLiteral("system menu is unavailable on this window backend"));
 #elif defined(Q_OS_WIN) || defined(Q_OS_LINUX)
-    agent_->showSystemMenu(globalPosition);
+    if (!QWK::WindowChrome::isFeatureSupported(
+            QWK::WindowChrome::SystemMenu)) {
+        return zzBackendFailure<void>(
+            ZzCore::ZzErrorCode::Unsupported,
+            QStringLiteral("system menu is unavailable on this window backend"));
+    }
+    chrome_->showSystemMenu(globalPosition);
     return ZzCore::ZzResult<void>::success();
 #else
     Q_UNUSED(globalPosition);

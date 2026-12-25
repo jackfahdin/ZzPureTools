@@ -83,9 +83,11 @@ public:
         ZzWindowBackdrop backdrop);
 
     /**
-     * @brief 请求原生材质颜色模式。
-     * @param colorScheme 颜色模式。
+     * @brief 请求应用级原生材质颜色模式。
+     * @param colorScheme 颜色模式；System 恢复跟随系统。
      * @return 已应用、延后或不支持，后端失败通过外层错误返回。
+     *
+     * 配色通过 Qt 应用级接口设置，所有窗口的原生材质和系统菜单保持一致。
      */
     [[nodiscard]] ZzCore::ZzResult<ZzWindowApplyState> setColorScheme(
         ZzWindowColorScheme colorScheme);
