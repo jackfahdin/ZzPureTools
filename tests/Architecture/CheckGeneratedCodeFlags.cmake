@@ -30,7 +30,7 @@ foreach(zz_index RANGE 0 ${zz_last_entry})
             message(FATAL_ERROR
                 "first-party probe is missing -Werror or /WX: ${zz_command}")
         endif()
-    elseif(zz_file_normalized MATCHES "/mocs_compilation\\.cpp$")
+    elseif(zz_file_normalized MATCHES "/ZzGeneratedCodeProbe_autogen/mocs_compilation\\.cpp$")
         set(zz_found_moc TRUE)
         if(zz_command MATCHES "(^|[ \\t])(-Werror|/WX)([ \\t]|$)")
             message(FATAL_ERROR
