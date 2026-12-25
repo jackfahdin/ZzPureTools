@@ -21,7 +21,10 @@ ZzApplicationWindow::ZzApplicationWindow()
     setAttribute(Qt::WA_DeleteOnClose, false);
 }
 
-ZzApplicationWindow::~ZzApplicationWindow() = default;
+ZzApplicationWindow::~ZzApplicationWindow()
+{
+    d_ptr.reset();
+}
 
 ZzCore::ZzResult<std::unique_ptr<ZzApplicationWindow>>
 ZzApplicationWindow::create(
@@ -124,7 +127,7 @@ void ZzApplicationWindow::toggleTheme()
 void ZzApplicationWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
-    if (event == nullptr) {
+    if (event == nullptr || !d_ptr) {
         return;
     }
     if (event->type() == QEvent::LanguageChange) {
