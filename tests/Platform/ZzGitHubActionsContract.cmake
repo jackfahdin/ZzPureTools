@@ -27,6 +27,9 @@ set(download_action
 set(msvc_action
     "ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756")
 
+set(qt_windows_aqt_source
+    "aqtsource: git+https://github.com/miurahr/aqtinstall.git@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b")
+
 set(required_tokens
     "permissions:"
     "contents: read"
@@ -38,6 +41,7 @@ set(required_tokens
     "macos-15"
     "macos-15-intel"
     "QT_VERSION: '6.12.0'"
+    "${qt_windows_aqt_source}"
     "QT_QPA_PLATFORM: offscreen"
     "ppa:ubuntu-toolchain-r/test"
     "Install Linux build and deployment tools\n        timeout-minutes: 15"
@@ -107,6 +111,39 @@ foreach(required_token IN LISTS required_tokens)
     if(token_position EQUAL -1)
         message(FATAL_ERROR
             "GitHub Actions workflow is missing: ${required_token}")
+    endif()
+endforeach()
+
+string(REGEX MATCHALL "aqtsource:[^\r\n]+" qt_windows_aqt_sources "${workflow}")
+list(LENGTH qt_windows_aqt_sources qt_windows_aqt_source_count)
+if(NOT qt_windows_aqt_source_count EQUAL 2)
+    message(FATAL_ERROR
+        "Both Windows Qt install steps must declare the fixed aqtsource")
+endif()
+foreach(qt_aqt_source IN LISTS qt_windows_aqt_sources)
+    if(NOT qt_aqt_source STREQUAL qt_windows_aqt_source)
+        message(FATAL_ERROR "Windows Qt install uses an unexpected aqtsource")
+    endif()
+endforeach()
+string(FIND "${workflow}" "windows-msvc:" msvc_job_position)
+string(FIND "${workflow}" "windows-mingw:" mingw_job_position)
+string(FIND "${workflow}" "macos:" macos_job_position)
+if(msvc_job_position EQUAL -1 OR mingw_job_position EQUAL -1
+   OR macos_job_position EQUAL -1
+   OR msvc_job_position GREATER mingw_job_position
+   OR mingw_job_position GREATER macos_job_position)
+    message(FATAL_ERROR "Windows job boundaries are missing or out of order")
+endif()
+math(EXPR msvc_job_length "${mingw_job_position} - ${msvc_job_position}")
+math(EXPR mingw_job_length "${macos_job_position} - ${mingw_job_position}")
+string(SUBSTRING "${workflow}" ${msvc_job_position} ${msvc_job_length}
+    msvc_job)
+string(SUBSTRING "${workflow}" ${mingw_job_position} ${mingw_job_length}
+    mingw_job)
+foreach(job IN ITEMS msvc mingw)
+    string(FIND "${${job}_job}" "${qt_windows_aqt_source}" source_position)
+    if(source_position EQUAL -1)
+        message(FATAL_ERROR "${job} Qt install omits the fixed aqtsource")
     endif()
 endforeach()
 
