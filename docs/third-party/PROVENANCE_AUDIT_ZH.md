@@ -1,6 +1,20 @@
 # QWindowKit 与 Qt 派生代码来源核对
 
-## 当前快照：2026-12-04
+## 当前快照：2026-12-25
+
+本次从 `28d474f225fda46e5455e9bc1a4090db3cac0b8a` 更新到上游 2.0 分支提交 `1f7bba04f24b85a10efa26683f92a1f5067795e1`，声明版本为 2.0.0.0（未发布开发版本）。固定归档 SHA-256 为 `241ad95e0f3723e95b042f14c8609ec364ed5609e69fc23ea84cedfabb397652`。归档与独立 Git checkout 的全部 362 个文件逐字节一致；vendor 文件集合相同，只包含下述两个已登记补丁。
+
+`cmake/SyncHeaders.cmake` 继续保留 Windows 长路径保护，上游原版先通过现有契约复现失败，迁移后通过。`src/core/windowchromewatcher.cpp` 将 `std::exchange` 展开为等价赋值，并只在栈命中记录指针赋值处抑制 GCC 15 的 `dangling-pointer` 误报；`qScopeGuard` 在栈帧结束前恢复成员指针，原有嵌套事件生命周期不变。两个补丁的上游和本地摘要均记录在来源 JSON。
+
+QWindowKit 2.0 以 `WidgetChrome` 和 `WindowChrome` 取代窗口代理。项目私有后端使用角色默认动作、强类型效果、实际效果状态和应用级配色，保留软件 Backdrop 回退与 Windows 最大化置顶保护。QWindowKit 仍为私有静态后端，不向 SDK 暴露上游头或 CMake package。最低 Qt 版本为 6.9，持续集成与发布工具链固定为 Qt 6.12.0。
+
+来源和发布证据已固定到本次提交。qmsetup/stdcorelib 及其派生构建工具在当前快照中仍不存在；manifest 的 `removedByUpstreamCommit` 标识当前核对的无依赖快照。历史具名审核按原字节保留，不声明新的人工签署。
+
+本次验证范围见 `qwindowkit-vendor.json` 的 `validatedMatrix`，日志保存在 `build/qwindowkit-2-0-evidence/`。Qt 6.12.0 shared Release 的 278 项定向 CTest、Qt 6.12.0 static 的安装消费者与包迁移，以及上游 QWindowKit 的 17 项单元测试全部通过。两版 Qt 的最终窗口回归均为 24/24，X11 生命周期、角色交互和 WindowKitDemo 烟测通过。共享和静态安装文件集合分别保持 221 和 210 个，比较结果无新增或缺失。
+
+Qt 6.11.1 全量 CTest 为 278/282，通过项包括安装消费者、包迁移和全部窗口测试。四个 Fluent 截图 DPR 测试在干净 `HEAD` 的全新构建中以相同比例失败，证明其为升级前已存在的构建／基线问题；旧参考构建通过相同测试，因此未修改截图基线或门限。正式发布证据、Qt 6.12.0 许可证摘要和安装许可证审计通过。Windows 原生验收由用户后续执行；macOS 原生运行和真实 Wayland 会话没有对应环境结果时保持未验证。
+
+## 历史快照：2026-12-04
 
 本次从 `2072958b04820e9e7629f6c40068dee0ce0e9915` 更新到上游 main 提交 `28d474f225fda46e5455e9bc1a4090db3cac0b8a`，声明版本为 1.6.0.0（未发布开发版本）。固定归档 SHA-256 为 `86ae7af093ae1217901b402b40b93a36acb36f4b304fef3aaa049cc22e6206fd`。归档与独立 Git checkout 的全部 239 个文件逐字节一致；vendor 文件集合相同，唯一差异仍是已登记的 `cmake/SyncHeaders.cmake` Windows 长路径补丁，补丁及其前后摘要未变。
 
