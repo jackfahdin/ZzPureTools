@@ -576,13 +576,7 @@ jobs:
           cmake --preset "$ZZ_PRESET" \
             "-DZZ_RELEASE_EVIDENCE_ROOT=$ZZ_RELEASE_EVIDENCE_ROOT"
           cmake --build --preset "$ZZ_PRESET" --parallel 2
-          if ! ctest --preset "$ZZ_PRESET" --output-on-failure; then
-            QT_QPA_PLATFORM=cocoa lldb --batch \
-              -o "run topologyRestoreFallsBackToPrimaryAndConvergesGeometry" \
-              -o "bt all" \
-              -- "build/$ZZ_PRESET/ZzPureTools/tests/ZzWorkspaceWindowCoordinatorTest"
-            exit 1
-          fi
+          ctest --preset "$ZZ_PRESET" --output-on-failure
           scripts/package/package-macos.sh \
             --build-dir "$PWD/build/$ZZ_PRESET" \
             --qt-root "$QT_ROOT_DIR" \
