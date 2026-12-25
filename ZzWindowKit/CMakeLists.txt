@@ -39,6 +39,13 @@ add_subdirectory(
     EXCLUDE_FROM_ALL
 )
 
+# MSVC 19.44 和 19.52 都会在 Qt 6.12 模板中报告 C4702，/external:W0
+# 无法抑制该诊断；上游仅豁免 19.52，项目需要同时覆盖当前 CI 工具链。
+if(MSVC AND Qt6_VERSION VERSION_GREATER_EQUAL 6.12)
+    target_compile_options(QWKCore PRIVATE /wd4702)
+    target_compile_options(QWKWidgets PRIVATE /wd4702)
+endif()
+
 foreach(zz_qwk_target IN ITEMS
     QWindowKit::Core
     QWindowKit::Widgets

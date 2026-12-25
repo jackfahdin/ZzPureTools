@@ -22,6 +22,11 @@ set_target_properties(ZzWindowKit PROPERTIES
     ZZ_QWK_PRIVATE_INSTALL_DIR "lib/private"
     ZZ_QWK_CORE_FILE "fixture-core.a"
     ZZ_QWK_WIDGETS_FILE "fixture-widgets.a")
+if(WIN32)
+    add_library(QWKCore STATIC "${CMAKE_CURRENT_BINARY_DIR}/stub.cpp")
+    set_property(TARGET QWKCore PROPERTY QWK_STATIC_SYSTEM_LIBS
+        "user32;gdi32;shell32;advapi32")
+endif()
 
 set(PROJECT_SOURCE_DIR "${ZZ_SOURCE_DIR}")
 include("${ZZ_SOURCE_DIR}/cmake/ZzInstallPackage.cmake")
