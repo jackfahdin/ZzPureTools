@@ -72,6 +72,7 @@ private Q_SLOTS:
         QVERIFY(agent.configureChrome(configuration));
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(!maximize->isHidden());
 
         const auto center = maximize->mapTo(
             &window, maximize->rect().center());
@@ -101,6 +102,7 @@ private Q_SLOTS:
         window.windowHandle()->destroy();
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(!maximize->isHidden());
 
         const auto center = maximize->mapTo(
             &window, maximize->rect().center());

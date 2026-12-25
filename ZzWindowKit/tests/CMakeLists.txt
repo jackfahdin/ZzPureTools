@@ -113,7 +113,11 @@ set_target_properties(ZzWindowKitChromeIntegrationTest PROPERTIES AUTOMOC ON)
 zz_enable_project_warnings(ZzWindowKitChromeIntegrationTest)
 zz_enable_sanitizers(ZzWindowKitChromeIntegrationTest)
 add_test(NAME windowkit.chrome-integration COMMAND ZzWindowKitChromeIntegrationTest)
+set(zz_windowkit_chrome_platform offscreen)
+if(APPLE AND NOT ZZ_WINDOWKIT_FORCE_QT_CONTEXT)
+    set(zz_windowkit_chrome_platform cocoa)
+endif()
 set_tests_properties(windowkit.chrome-integration PROPERTIES
     LABELS "platform;windowkit"
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT "QT_QPA_PLATFORM=${zz_windowkit_chrome_platform}"
 )

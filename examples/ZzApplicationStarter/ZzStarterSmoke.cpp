@@ -88,7 +88,13 @@ int zzRunStarterSmoke(ZzPureTools::ZzPureApplication &application, QSettings &se
     if (!zzRequire(bar && bar->title() == QStringLiteral("About My Application"), "auxiliary title")) {
         return EXIT_FAILURE;
     }
+#ifdef Q_OS_MACOS
+    auxiliary->close();
+#else
     auto *closeButton = bar->closeButton();
+    if (!zzRequire(!closeButton->isHidden(), "custom close button visible")) {
+        return EXIT_FAILURE;
+    }
     const auto center = closeButton->mapTo(auxiliary, closeButton->rect().center());
     const auto global = auxiliary->windowHandle()->mapToGlobal(center);
     QMouseEvent press(QEvent::MouseButtonPress, center, global,
@@ -97,6 +103,7 @@ int zzRunStarterSmoke(ZzPureTools::ZzPureApplication &application, QSettings &se
     QMouseEvent release(QEvent::MouseButtonRelease, center, global,
         Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     QCoreApplication::sendEvent(auxiliary->windowHandle(), &release);
+#endif
     QCoreApplication::processEvents();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     if (!zzRequire(auxiliary.isNull() && application.windowCount() == 2, "auxiliary closes independently")) {

@@ -268,9 +268,17 @@ private Q_SLOTS:
         QPointer<ZzPureTools::ZzApplicationWindow> first(windows.first);
         QPointer<ZzPureTools::ZzApplicationWindow> second(windows.second);
 
-        const auto center = secondClose->mapTo(
-            windows.second, secondClose->rect().center());
-        QTest::mouseClick(windows.second->windowHandle(), Qt::LeftButton, {}, center);
+        const bool nativeButtons = windows.second->windowAgent()
+            ->capabilities()
+            .testFlag(ZzWindowKit::ZzWindowCapability::NativeSystemButtons);
+        if (nativeButtons) {
+            windows.second->close();
+        } else {
+            QVERIFY(!secondClose->isHidden());
+            const auto center = secondClose->mapTo(
+                windows.second, secondClose->rect().center());
+            QTest::mouseClick(windows.second->windowHandle(), Qt::LeftButton, {}, center);
+        }
 
         QCOMPARE(application.windowCount(), 2);
         QVERIFY(QTest::qWaitFor(
